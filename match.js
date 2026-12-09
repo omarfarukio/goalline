@@ -200,6 +200,87 @@ function winProbHtml(p, t) {
   </section>`;
 }
 
+/* ---------- Where to watch (official broadcasters only) ----------
+ * Names come from ESPN's listings. Only broadcasters whose official site is known get a
+ * button; anything else is shown as a plain name. GoalLine never links to unofficial streams. */
+const BROADCASTER_SITES = [
+  [/^paramount\+?/i, 'https://www.paramountplus.com'],
+  [/^espn\+/i, 'https://plus.espn.com'],
+  [/^espn deportes/i, 'https://espndeportes.espn.com'],
+  [/^espn/i, 'https://www.espn.com/watch'],
+  [/^bein/i, 'https://www.beinsports.com/us'],
+  [/^peacock/i, 'https://www.peacocktv.com'],
+  [/^cbs/i, 'https://www.cbssports.com/watch'],
+  [/^apple tv/i, 'https://tv.apple.com'],
+  [/^(nbc|nbcsn)\b/i, 'https://www.nbcsports.com'],
+  [/^usa net/i, 'https://www.usanetwork.com'],
+  [/^tele(mundo)?$/i, 'https://www.telemundo.com'],
+  [/^(fs1|fs2|fox)\b/i, 'https://www.foxsports.com'],
+  [/^fox deportes/i, 'https://www.foxdeportes.com'],
+  [/^(tnt|trutv)/i, 'https://www.tntsports.com'],
+  [/^(hbo )?max$/i, 'https://www.hbomax.com'],
+  [/^dazn/i, 'https://www.dazn.com'],
+  [/^fubo/i, 'https://www.fubo.tv'],
+  [/^(prime video|amazon)/i, 'https://www.primevideo.com'],
+  [/^(tudn|univision|vix)/i, 'https://www.vix.com'],
+];
+const broadcasterSite = (name) => BROADCASTER_SITES.find(([re]) => re.test(name))?.[1] || '';
+
+function watchHtml(s, t) {
+  if (t.state === 'post') return '';
+  const seen = new Set();
+  const list = [].concat(s.broadcasts || []).map((b) => ({
+    name: b.media?.shortName || b.media?.name || '',
+    kind: /stream/i.test(b.type?.shortName || '') ? 'stream' : 'tv',
+    region: String(b.region || '').toUpperCase(),
+  })).filter((b) => b.name && !seen.has(b.name) && seen.add(b.name));
+  const regions = [...new Set(list.map((b) => b.region).filter(Boolean))];
+  let regionName = regions[0] || '';
+  try { if (regionName) regionName = new Intl.DisplayNames([uiLocale() || 'en'], { type: 'region' }).of(regionName); } catch { /* keep the code */ }
+  const items = list.map((b) => {
+    const url = broadcasterSite(b.name);
+    const kind = `<span class="w-kind">${b.kind === 'stream' ? '▶ ' + tr('w.stream') : '📺 ' + tr('w.tv')}</span>`;
+    return url
+      ? `<a class="watch-item" href="${esc(url)}" target="_blank" rel="noopener"><b>${esc(b.name)}</b>${kind}<span class="w-go">${tr('w.official')} ↗</span></a>`
+      : `<div class="watch-item"><b>${esc(b.name)}</b>${kind}</div>`;
+  }).join('');
+  return `<section class="mc-card">
+    <h3>${tr('w.title')}</h3>
+    ${items ? `<div class="watch-list">${items}</div>` : `<p class="mc-note" style="margin-top:0">${tr('w.none')}</p>`}
+    <p class="mc-note">${items && regionName ? tr('w.region', { country: regionName }) + ' ' : ''}${tr('w.legal')}</p>
+  </section>`;
+}
+
+/* ---------- Official ESPN video clips (opened on ESPN's site) ---------- */
+// ESPN mixes general football clips into a match's videos; keep ones that mention a team.
+const GENERIC_WORDS = new Set(['united', 'city', 'club', 'real', 'sporting', 'athletic', 'athletico', 'olympique', 'borussia', 'inter', 'internacional', 'county', 'town', 'rovers', 'wanderers', 'albion', 'hotspur', 'football']);
+function teamWords(team) {
+  const words = new Set([team.name, team.short].filter(Boolean).map((w) => w.toLowerCase()));
+  for (const w of `${team.name} ${team.short}`.toLowerCase().split(/[\s.-]+/)) {
+    if (w.length >= 5 && !GENERIC_WORDS.has(w)) words.add(w);
+  }
+  return [...words];
+}
+function videosHtml(s, t) {
+  const words = [...teamWords(t.home), ...teamWords(t.away)];
+  const vids = [].concat(s.videos || []).filter((v) => {
+    if (!v.links?.web?.href) return false;
+    const text = `${v.headline || ''} ${v.description || ''}`.toLowerCase();
+    return words.some((w) => text.includes(w));
+  }).slice(0, 6);
+  if (!vids.length) return '';
+  const dur = (sec) => { const n = Math.round(Number(sec) || 0); return n ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : ''; };
+  return `<section class="mc-card">
+    <h3>${tr('v.title')}</h3>
+    <div class="video-grid">${vids.map((v) => `
+      <a class="video-card" href="${esc(v.links.web.href)}" target="_blank" rel="noopener">
+        <span class="v-thumb">${v.thumbnail ? `<img src="${esc(v.thumbnail)}" alt="" loading="lazy">` : ''}<i class="v-play">▶</i>${dur(v.duration) ? `<span class="v-dur">${dur(v.duration)}</span>` : ''}</span>
+        <span class="v-title">${esc(v.headline || '')}</span>
+      </a>`).join('')}</div>
+    <p class="mc-note">${tr('v.note')}</p>
+  </section>`;
+}
+
 const RES_CLASS = { W: 'w', D: 'd', L: 'l' };
 function formHtml(s, t) {
   const block = (team) => {
@@ -404,7 +485,8 @@ function renderMatch() {
   const tabs = MC_TABS.map((id) => `<a class="tab${id === mc.tab ? ' active' : ''}" href="#/match/${esc(mc.id)}/${id}">${tr(`mc.${id}`)}</a>`).join('');
   let body = '';
   if (mc.tab === 'overview') {
-    body = winProbHtml(winProbability(s, t), t) + timelineHtml(events, t) + formHtml(s, t) + infoHtml(s, t);
+    body = winProbHtml(winProbability(s, t), t) + watchHtml(s, t) + timelineHtml(events, t)
+      + videosHtml(s, t) + formHtml(s, t) + infoHtml(s, t);
   } else if (mc.tab === 'lineups') {
     body = lineupsHtml(s, t, events);
   } else if (mc.tab === 'stats') {

@@ -574,6 +574,67 @@ const MC_STRINGS = {
 };
 for (const [code, s] of Object.entries(MC_STRINGS)) Object.assign(STRINGS[code], s);
 
+// Where to watch + official videos.
+const WATCH_STRINGS = {
+  en: {
+    'w.title': 'Where to watch', 'w.stream': 'Streaming', 'w.tv': 'TV', 'w.official': 'Official site',
+    'w.none': 'No broadcaster is listed for this match yet.',
+    'w.region': 'Listings are for {country}; channels in your country may be different.',
+    'w.legal': 'Only official broadcasters are shown.',
+    'v.title': 'Videos', 'v.note': 'Official ESPN clips. They open on ESPN’s website.',
+  },
+  es: {
+    'w.title': 'Dónde ver', 'w.stream': 'Streaming', 'w.tv': 'TV', 'w.official': 'Sitio oficial',
+    'w.none': 'Aún no hay emisora anunciada para este partido.',
+    'w.region': 'Programación de {country}; en tu país los canales pueden ser distintos.',
+    'w.legal': 'Solo se muestran emisoras oficiales.',
+    'v.title': 'Vídeos', 'v.note': 'Vídeos oficiales de ESPN. Se abren en la web de ESPN.',
+  },
+  pt: {
+    'w.title': 'Onde assistir', 'w.stream': 'Streaming', 'w.tv': 'TV', 'w.official': 'Site oficial',
+    'w.none': 'Ainda não há emissora anunciada para esta partida.',
+    'w.region': 'Programação de {country}; no seu país os canais podem ser outros.',
+    'w.legal': 'Só mostramos emissoras oficiais.',
+    'v.title': 'Vídeos', 'v.note': 'Vídeos oficiais da ESPN. Abrem no site da ESPN.',
+  },
+  fr: {
+    'w.title': 'Où regarder', 'w.stream': 'Streaming', 'w.tv': 'TV', 'w.official': 'Site officiel',
+    'w.none': 'Aucun diffuseur n’est encore annoncé pour ce match.',
+    'w.region': 'Programmes pour : {country}. Les chaînes peuvent être différentes dans votre pays.',
+    'w.legal': 'Seuls les diffuseurs officiels sont affichés.',
+    'v.title': 'Vidéos', 'v.note': 'Vidéos officielles d’ESPN. Elles s’ouvrent sur le site d’ESPN.',
+  },
+  de: {
+    'w.title': 'Wo läuft das Spiel?', 'w.stream': 'Stream', 'w.tv': 'TV', 'w.official': 'Offizielle Seite',
+    'w.none': 'Für dieses Spiel ist noch kein Sender angegeben.',
+    'w.region': 'Angaben für {country}; in deinem Land können die Sender anders sein.',
+    'w.legal': 'Es werden nur offizielle Sender angezeigt.',
+    'v.title': 'Videos', 'v.note': 'Offizielle ESPN-Videos. Sie öffnen sich auf der ESPN-Website.',
+  },
+  ar: {
+    'w.title': 'أين تشاهد', 'w.stream': 'بث عبر الإنترنت', 'w.tv': 'تلفزيون', 'w.official': 'الموقع الرسمي',
+    'w.none': 'لم يُعلن عن ناقل لهذه المباراة بعد.',
+    'w.region': 'القائمة خاصة بـ{country}؛ قد تختلف القنوات في بلدك.',
+    'w.legal': 'نعرض الناقلين الرسميين فقط.',
+    'v.title': 'فيديوهات', 'v.note': 'مقاطع رسمية من ESPN، تُفتح على موقع ESPN.',
+  },
+  hi: {
+    'w.title': 'कहाँ देखें', 'w.stream': 'स्ट्रीमिंग', 'w.tv': 'टीवी', 'w.official': 'आधिकारिक साइट',
+    'w.none': 'इस मैच के लिए अभी कोई ब्रॉडकास्टर घोषित नहीं हुआ है।',
+    'w.region': 'यह सूची {country} की है; आपके देश में चैनल अलग हो सकते हैं।',
+    'w.legal': 'केवल आधिकारिक ब्रॉडकास्टर दिखाए जाते हैं।',
+    'v.title': 'वीडियो', 'v.note': 'ESPN के आधिकारिक वीडियो, जो ESPN की वेबसाइट पर खुलते हैं।',
+  },
+  bn: {
+    'w.title': 'কোথায় দেখবেন', 'w.stream': 'স্ট্রিমিং', 'w.tv': 'টিভি', 'w.official': 'অফিসিয়াল সাইট',
+    'w.none': 'এই ম্যাচের সম্প্রচারকারী এখনও জানানো হয়নি।',
+    'w.region': 'এই তালিকা {country} এর জন্য; আপনার দেশে চ্যানেল আলাদা হতে পারে।',
+    'w.legal': 'শুধু অফিসিয়াল সম্প্রচারকারী দেখানো হয়।',
+    'v.title': 'ভিডিও', 'v.note': 'ESPN এর অফিসিয়াল ভিডিও, ESPN এর ওয়েবসাইটে খুলবে।',
+  },
+};
+for (const [code, s] of Object.entries(WATCH_STRINGS)) Object.assign(STRINGS[code], s);
+
 const I18N = (() => {
   const saved = localStorage.getItem('goalline.lang');
   const browser = (navigator.language || 'en').slice(0, 2).toLowerCase();
