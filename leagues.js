@@ -381,7 +381,11 @@ async function showNews(mode, league, force = false) {
 
 function parseHash() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  const view = ['scores', 'leagues', 'transfers'].includes(parts[0]) ? parts[0] : 'scores';
+  let view = ['scores', 'leagues', 'transfers', 'match'].includes(parts[0]) ? parts[0] : 'scores';
+  if (view === 'match') {
+    if (!/^\d+$/.test(parts[1] || '')) view = 'scores';
+    else return { view, id: parts[1], tab: parts[2] || 'overview' };
+  }
   if (view === 'leagues') {
     const slug = COMPETITIONS.some((l) => l.slug === parts[1]) ? parts[1] : COMPETITIONS[0].slug;
     const tab = LEAGUE_TABS.some((t) => t.id === parts[2]) ? parts[2] : 'table';
@@ -398,12 +402,18 @@ function parseHash() {
 function route(force = false) {
   const r = parseHash();
   const prev = views.current;
+  const prevMatch = views.matchId;
+  if (prev) views.navigated = true; // the Match centre "Back" button can use history
   views.current = r.view;
+  views.matchId = r.view === 'match' ? r.id : null;
 
   ui.viewScores.hidden = r.view !== 'scores';
   ui.viewLeagues.hidden = r.view !== 'leagues';
   ui.viewTransfers.hidden = r.view !== 'transfers';
-  document.querySelectorAll('.mainnav a, .bottomnav a').forEach((a) => a.classList.toggle('active', a.dataset.view === r.view));
+  document.getElementById('view-match').hidden = r.view !== 'match';
+  const navView = r.view === 'match' ? 'scores' : r.view;
+  document.querySelectorAll('.mainnav a, .bottomnav a').forEach((a) => a.classList.toggle('active', a.dataset.view === navView));
+  if (prev === 'match' && r.view !== 'match') window.GoalLineMatch.hide();
   // Keep the Leagues nav link pointing at the league the user last looked at.
   if (r.view === 'leagues') document.querySelectorAll('[data-view="leagues"]').forEach((a) => { a.href = `#/leagues/${r.slug}/${r.tab}`; });
 
@@ -412,9 +422,10 @@ function route(force = false) {
   } else {
     window.GoalLineScores.hide();
     if (r.view === 'leagues') showLeague(r.slug, r.tab, force);
+    else if (r.view === 'match') window.GoalLineMatch.show(r.id, r.tab, force);
     else showNews(r.mode, r.league, force);
   }
-  if (prev && prev !== r.view) window.scrollTo({ top: 0 });
+  if ((prev && prev !== r.view) || (r.view === 'match' && prevMatch !== r.id)) window.scrollTo({ top: 0 });
 }
 
 document.addEventListener('click', (e) => {
@@ -424,6 +435,7 @@ document.addEventListener('click', (e) => {
 window.GoalLineViews = {
   current: () => views.current,
   refresh: () => route(true),
+  cameFromApp: () => views.navigated === true,
 };
 
 window.addEventListener('hashchange', () => route());

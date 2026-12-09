@@ -319,7 +319,8 @@ function eventIcon(e) {
 }
 
 function detailsHtml(m) {
-  let html = `<div class="follow-bar">${followBtnHtml(m.home)}${followBtnHtml(m.away)}</div>`;
+  let html = `<a class="mc-open" href="#/match/${esc(m.id)}">${tr('mc.open')} →</a>
+    <div class="follow-bar">${followBtnHtml(m.home)}${followBtnHtml(m.away)}</div>`;
 
   const evs = m.events.filter((e) => e.goal || e.red || e.yellow);
   if (evs.length) {
@@ -355,7 +356,7 @@ function detailsHtml(m) {
     m.stage && `🏆 ${esc(m.stage)}`,
     m.venue && `🏟 ${esc(m.venue)}`,
     m.broadcast && `📺 ${esc(m.broadcast)}`,
-    m.link && `<a href="${esc(m.link)}" target="_blank" rel="noopener">${tr('matchCentre')}</a>`,
+    m.link && `<a href="${esc(m.link)}" target="_blank" rel="noopener">ESPN ↗</a>`,
   ].filter(Boolean);
   html += `<div class="info">${info.map((i) => `<span>${i}</span>`).join('')}</div>`;
   return html;

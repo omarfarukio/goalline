@@ -1,0 +1,467 @@
+'use strict';
+
+/* GoalLine — Match centre (#/match/<id>/<tab>).
+ * One ESPN "summary" call gives the header, lineups, key events, stats, commentary,
+ * last-5 form and pre-match odds. Before lineups are announced we show each team's
+ * starting XI from its previous match, clearly labelled as the expected lineup. */
+
+const MC_TABS = ['overview', 'lineups', 'stats', 'commentary'];
+const mc = { id: null, tab: 'overview', data: null, expected: {}, timer: null, token: 0 };
+const mcEl = document.getElementById('matchView');
+
+const summaryUrl = (id) => `${ESPN}/site/v2/sports/soccer/all/summary?event=${encodeURIComponent(id)}`;
+
+/* ---------------- Data helpers ---------------- */
+
+function mcTeams(s) {
+  const comp = s.header?.competitions?.[0] || {};
+  const cs = comp.competitors || [];
+  const pick = (side) => cs.find((c) => c.homeAway === side) || {};
+  const team = (c) => ({
+    id: String(c.team?.id ?? c.id ?? ''),
+    name: c.team?.displayName || c.team?.name || 'TBD',
+    short: c.team?.shortDisplayName || c.team?.displayName || '',
+    logo: c.team?.logos?.[0]?.href || c.team?.logo || '',
+    color: c.team?.color || '',
+    score: c.score ?? '',
+    shootout: c.shootoutScore,
+    winner: c.winner === true,
+  });
+  const st = comp.status || {};
+  return {
+    home: team(pick('home')),
+    away: team(pick('away')),
+    state: st.type?.state || 'pre',
+    statusName: st.type?.name || '',
+    detail: st.type?.shortDetail || st.type?.detail || '',
+    clock: st.displayClock || '',
+    date: new Date(comp.date || s.header?.date || Date.now()),
+    league: s.header?.league?.name || '',
+  };
+}
+
+// Pre-match betting odds → win / draw / win percentages (bookmaker margin removed).
+function winProbability(s, t) {
+  const o = (s.odds || []).find((x) => x.homeTeamOdds?.moneyLine != null && x.awayTeamOdds?.moneyLine != null && x.drawOdds?.moneyLine != null);
+  if (!o) return null;
+  const implied = (ml) => { const v = Number(ml); return v > 0 ? 100 / (v + 100) : -v / (-v + 100); };
+  let h = implied(o.homeTeamOdds.moneyLine);
+  let a = implied(o.awayTeamOdds.moneyLine);
+  const d = implied(o.drawOdds.moneyLine);
+  if (o.homeTeamOdds.teamId && String(o.homeTeamOdds.teamId) === t.away.id) [h, a] = [a, h];
+  const sum = h + d + a;
+  if (!sum || !Number.isFinite(sum)) return null;
+  return { home: (h / sum) * 100, draw: (d / sum) * 100, away: (a / sum) * 100 };
+}
+
+function keyEventsOf(s) {
+  return (s.keyEvents || []).map((e) => {
+    const type = e.type?.type || '';
+    return {
+      type,
+      goal: type.includes('goal') || e.scoringPlay === true,
+      own: /own/i.test(type) || /own goal/i.test(e.text || ''),
+      pen: /penalty/i.test(type),
+      yellow: type === 'yellow-card',
+      red: type === 'red-card' || /red card/i.test(e.type?.text || ''),
+      sub: type === 'substitution',
+      minute: e.clock?.displayValue || '',
+      teamId: String(e.team?.id ?? ''),
+      players: (e.participants || []).map((p) => ({ id: String(p.athlete?.id ?? ''), name: p.athlete?.displayName || '' })),
+    };
+  }).filter((e) => (e.goal && e.type !== 'goal---missed') || e.yellow || e.red || e.sub);
+}
+
+/* ---------------- Lineups ---------------- */
+
+function posDepth(p) {
+  const a = String(p || '').toUpperCase();
+  if (a === 'G' || a === 'GK') return 0;
+  if (/^(LWB|RWB|WB)/.test(a)) return 1.5;
+  if (/^(CD|CB|D|LB|RB|SW)/.test(a)) return 1;
+  if (/^(DM|CDM)/.test(a)) return 2;
+  if (/^(AM|CAM|LW|RW|W)/.test(a)) return 3;
+  if (/^(CM|M|LM|RM)/.test(a)) return 2.5;
+  if (/^(F|CF|ST|S)/.test(a)) return 4;
+  return 2.5;
+}
+// Left → right: wide left (LB, LM, LW) -2, left-centre (CD-L, AM-L) -1, centre 0, and mirrored.
+function posSide(p) {
+  const a = String(p || '').toUpperCase();
+  if (/^L/.test(a)) return -2;
+  if (/^R/.test(a)) return 2;
+  if (/-L$/.test(a)) return -1;
+  if (/-R$/.test(a)) return 1;
+  return 0;
+}
+
+// Starting XI → rows from goalkeeper forward, each row ordered left → right.
+function lineupRows(starters, formation) {
+  const gk = starters.filter((p) => posDepth(p.pos) === 0);
+  const out = starters.filter((p) => posDepth(p.pos) !== 0)
+    .sort((a, b) => posDepth(a.pos) - posDepth(b.pos) || a.place - b.place);
+  const counts = String(formation || '').split('-').map(Number).filter((n) => n > 0);
+  let rows = [];
+  if (counts.length && counts.reduce((s, n) => s + n, 0) === out.length) {
+    let i = 0;
+    for (const n of counts) { rows.push(out.slice(i, i + n)); i += n; }
+  } else {
+    const byDepth = new Map();
+    for (const p of out) {
+      const d = Math.round(posDepth(p.pos));
+      if (!byDepth.has(d)) byDepth.set(d, []);
+      byDepth.get(d).push(p);
+    }
+    rows = [...byDepth.keys()].sort((a, b) => a - b).map((k) => byDepth.get(k));
+  }
+  rows = rows.map((r) => r.sort((a, b) => posSide(a.pos) - posSide(b.pos) || a.place - b.place));
+  return [gk.slice(0, 1), ...rows].filter((r) => r.length);
+}
+
+function rosterOf(s, teamId) {
+  const r = (s.rosters || []).find((x) => String(x.team?.id) === teamId);
+  const players = (r?.roster || []).map((p) => ({
+    id: String(p.athlete?.id ?? ''),
+    name: p.athlete?.displayName || '',
+    short: p.athlete?.lastName || (p.athlete?.displayName || '').split(' ').slice(-1)[0],
+    jersey: p.jersey || '',
+    pos: p.position?.abbreviation || '',
+    starter: p.starter === true,
+    place: Number(p.formationPlace) || 99,
+    subIn: p.subbedIn === true,
+    subOut: p.subbedOut === true,
+    subFor: p.subbedInFor?.athlete?.displayName || '',
+  }));
+  return { formation: r?.formation || '', players, color: r?.team?.color || '' };
+}
+
+// Lineups not out yet: use the starting XI from the team's most recent match.
+async function expectedLineup(s, teamId) {
+  const lf = (s.lastFiveGames || []).find((x) => String(x.team?.id) === teamId);
+  const last = [...(lf?.events || [])].sort((a, b) => new Date(b.gameDate) - new Date(a.gameDate))[0];
+  if (!last?.id) return null;
+  const prev = await getJSON(summaryUrl(last.id));
+  const r = rosterOf(prev, teamId);
+  if (r.players.filter((p) => p.starter).length < 11) return null;
+  return { ...r, from: { opponent: last.opponent?.displayName || '', date: new Date(last.gameDate) } };
+}
+
+/* ---------------- Rendering ---------------- */
+
+function mcStatusHtml(t) {
+  if (t.state === 'in') {
+    const label = t.statusName === 'STATUS_HALFTIME' ? tr('st.HT') : (t.clock || tr('st.LIVE'));
+    return `<span class="mc-status live"><span class="dot"></span>${esc(label)}</span>`;
+  }
+  if (t.state === 'pre') {
+    return `<span class="mc-status">${esc(t.date.toLocaleDateString(uiLocale(), { weekday: 'short', day: 'numeric', month: 'short' }))} · ${esc(timeStr(t.date))}</span>`;
+  }
+  return `<span class="mc-status">${esc(trStatus(t.detail || 'FT'))}</span>`;
+}
+
+function headerHtml(s, t, events) {
+  const scorers = (teamId) => events.filter((e) => e.goal && e.teamId === teamId)
+    .map((e) => `<li>${esc(e.players[0]?.name || '')} ${esc(e.minute)}${e.pen ? ` (${esc(tr('ev.pen'))})` : ''}${e.own ? ` (${esc(tr('ev.og'))})` : ''}</li>`).join('');
+  const showScore = t.state !== 'pre' && t.home.score !== '';
+  const pens = t.home.shootout != null && t.away.shootout != null
+    ? `<div class="mc-pens">${esc(tr('pens', { h: t.home.shootout, a: t.away.shootout }))}</div>` : '';
+  const side = (team) => `<div class="mc-team">
+      ${crestHtml(team)}
+      <span class="mc-team-name">${esc(team.name)}</span>
+      ${favStarHtml(team)}
+      <ul class="mc-scorers">${scorers(team.id)}</ul>
+    </div>`;
+  return `<div class="mc-header">
+    <div class="mc-league">${esc(t.league)}</div>
+    <div class="mc-board">
+      ${side(t.home)}
+      <div class="mc-center">
+        <div class="mc-score${t.state === 'in' ? ' live' : ''}">${showScore ? `${esc(t.home.score)} - ${esc(t.away.score)}` : esc(tr('vs'))}</div>
+        ${pens}
+        ${mcStatusHtml(t)}
+      </div>
+      ${side(t.away)}
+    </div>
+  </div>`;
+}
+
+function winProbHtml(p, t) {
+  if (!p) return '';
+  const f = (v) => `${Math.round(v)}%`;
+  return `<section class="mc-card">
+    <h3>${tr('mc.winProb')}</h3>
+    <div class="wp-labels">
+      <span>${esc(t.home.short || t.home.name)} <b>${f(p.home)}</b></span>
+      <span>${tr('mc.draw')} <b>${f(p.draw)}</b></span>
+      <span>${esc(t.away.short || t.away.name)} <b>${f(p.away)}</b></span>
+    </div>
+    <div class="wp-bar"><i class="h" style="flex:${p.home}"></i><i class="d" style="flex:${p.draw}"></i><i class="a" style="flex:${p.away}"></i></div>
+    <p class="mc-note">${tr('mc.winProbNote')}</p>
+  </section>`;
+}
+
+const RES_CLASS = { W: 'w', D: 'd', L: 'l' };
+function formHtml(s, t) {
+  const block = (team) => {
+    const lf = (s.lastFiveGames || []).find((x) => String(x.team?.id) === team.id);
+    const evs = [...(lf?.events || [])].sort((a, b) => new Date(b.gameDate) - new Date(a.gameDate)).slice(0, 5);
+    if (!evs.length) return '';
+    const pills = [...evs].reverse().map((e) => `<span class="res ${RES_CLASS[e.gameResult] || ''}" title="${esc(e.opponent?.displayName || '')} ${esc(e.score || '')}">${esc(tr(`res.${e.gameResult}`))}</span>`).join('');
+    const rows = evs.map((e) => `<li>
+        <span class="res ${RES_CLASS[e.gameResult] || ''}">${esc(tr(`res.${e.gameResult}`))}</span>
+        <span class="f-date">${esc(new Date(e.gameDate).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' }))}</span>
+        <span class="f-opp">${e.atVs === '@' ? '@ ' : ''}${e.opponent?.logo ? `<img class="logo" src="${esc(e.opponent.logo)}" alt="" loading="lazy">` : ''}${esc(e.opponent?.displayName || '')}</span>
+        <span class="f-score">${esc(e.score || '')}</span>
+      </li>`).join('');
+    return `<div class="form-team">
+      <div class="form-head">${crestHtml(team)}<b>${esc(team.name)}</b><span class="form-pills">${pills}</span></div>
+      <ul class="form-list">${rows}</ul>
+    </div>`;
+  };
+  const html = block(t.home) + block(t.away);
+  return html ? `<section class="mc-card"><h3>${tr('mc.form')}</h3><div class="form-grid">${html}</div></section>` : '';
+}
+
+function evIcon(e) {
+  if (e.goal) return '⚽';
+  if (e.red) return '<i class="card-ico red"></i>';
+  if (e.yellow) return '<i class="card-ico yellow"></i>';
+  if (e.sub) return '<span class="sub-ico">⇄</span>';
+  return '•';
+}
+
+function timelineHtml(events, t) {
+  if (!events.length) return '';
+  const rows = events.map((e) => {
+    let body;
+    if (e.sub) {
+      body = `<span class="sub-in">↑ ${esc(e.players[0]?.name || '')}</span> <span class="sub-out">↓ ${esc(e.players[1]?.name || '')}</span>`;
+    } else {
+      const tags = [e.pen ? tr('ev.pen') : '', e.own ? tr('ev.og') : ''].filter(Boolean).map((x) => ` <span class="note">(${esc(x)})</span>`).join('');
+      const assist = e.goal && e.players[1]?.name ? ` <span class="note">${esc(e.players[1].name)}</span>` : '';
+      body = `${esc(e.players[0]?.name || '')}${tags}${assist}`;
+    }
+    const cell = `<span class="ico">${evIcon(e)}</span> ${body}`;
+    const isHome = e.teamId === t.home.id;
+    return `<li><span class="ev-home">${isHome ? cell : ''}</span><span class="min">${esc(e.minute)}</span><span>${isHome ? '' : cell}</span></li>`;
+  }).join('');
+  return `<section class="mc-card"><h3>${tr('mc.timeline')}</h3><ul class="timeline mc-timeline">${rows}</ul></section>`;
+}
+
+function infoHtml(s, t) {
+  const g = s.gameInfo || {};
+  const items = [
+    [tr('mc.kickoff'), t.date.toLocaleString(uiLocale(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })],
+    [tr('mc.competition'), t.league],
+    [tr('mc.venue'), [g.venue?.fullName, g.venue?.address?.city].filter(Boolean).join(', ')],
+    [tr('mc.attendance'), g.attendance ? Number(g.attendance).toLocaleString(uiLocale()) : ''],
+    [tr('mc.referee'), (g.officials || []).map((o) => o.displayName || o.fullName).filter(Boolean)[0] || ''],
+  ].filter(([, v]) => v);
+  return `<section class="mc-card"><h3>${tr('mc.info')}</h3>
+    <dl class="mc-info">${items.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+  </section>`;
+}
+
+function contrastText(hex) {
+  const h = String(hex || '').replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return '#fff';
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#0b1014' : '#fff';
+}
+
+function pitchHtml(home, away, events) {
+  const marks = new Map();
+  for (const e of events) {
+    const add = (id, m) => { if (!id) return; marks.set(id, [...(marks.get(id) || []), m]); };
+    if (e.goal && !e.own) add(e.players[0]?.id, 'goal');
+    if (e.goal && e.own) add(e.players[0]?.id, 'og');
+    if (e.yellow) add(e.players[0]?.id, 'yellow');
+    if (e.red) add(e.players[0]?.id, 'red');
+    if (e.sub) add(e.players[1]?.id, 'off');
+  }
+  const markHtml = (id) => (marks.get(id) || []).map((m) => (
+    m === 'goal' ? '<i class="pm goal">⚽</i>' : m === 'og' ? '<i class="pm goal og">⚽</i>'
+      : m === 'yellow' ? '<i class="pm card yellow"></i>' : m === 'red' ? '<i class="pm card red"></i>'
+        : '<i class="pm off">↓</i>')).join('');
+
+  const place = (lineup, isHome) => {
+    if (!lineup) return '';
+    const rows = lineupRows(lineup.players.filter((p) => p.starter), lineup.formation);
+    const bg = /^[0-9a-f]{6}$/i.test(lineup.color) ? `#${lineup.color}` : (isHome ? '#22c55e' : '#e2e8f0');
+    const fg = contrastText(bg);
+    const n = rows.length;
+    return rows.map((row, ri) => {
+      // Home defends the bottom goal, away the top goal; rows spread to the halfway line.
+      const depth = n > 1 ? ri / (n - 1) : 0;
+      const y = isHome ? 94 - depth * 40 : 6 + depth * 40;
+      return row.map((p, ci) => {
+        let x = ((ci + 1) / (row.length + 1)) * 100;
+        if (!isHome) x = 100 - x; // the away team faces the other way
+        return `<div class="pp" style="left:${x}%;top:${y}%">
+          <span class="pp-dot" style="background:${bg};color:${fg}">${esc(p.jersey)}</span>
+          <span class="pp-marks">${markHtml(p.id)}</span>
+          <span class="pp-name">${esc(p.short)}</span>
+        </div>`;
+      }).join('');
+    }).join('');
+  };
+  return `<div class="pitch">
+    <div class="pitch-lines"><i class="half"></i><i class="circle"></i><i class="box top"></i><i class="box bottom"></i><i class="six top"></i><i class="six bottom"></i></div>
+    ${place(away, false)}${place(home, true)}
+  </div>`;
+}
+
+function benchHtml(team, lineup, events) {
+  if (!lineup) return '';
+  const subMinute = new Map(events.filter((e) => e.sub).map((e) => [e.players[0]?.id, e.minute]));
+  const bench = lineup.players.filter((p) => !p.starter).sort((a, b) => b.subIn - a.subIn);
+  if (!bench.length) return '';
+  return `<div class="bench">
+    <div class="bench-head">${crestHtml(team)}<b>${esc(team.name)}</b>${lineup.formation ? `<span class="formation">${esc(lineup.formation)}</span>` : ''}</div>
+    <ul>${bench.map((p) => `<li class="${p.subIn ? 'came-on' : ''}">
+        <span class="jersey">${esc(p.jersey)}</span>
+        <span class="b-name">${esc(p.name)}</span>
+        ${p.subIn ? `<span class="b-sub">↑ ${esc(subMinute.get(p.id) || '')} ${esc(tr('mc.subFor', { player: p.subFor }))}</span>` : `<span class="b-pos">${esc(p.pos === 'SUB' ? '' : p.pos)}</span>`}
+      </li>`).join('')}</ul>
+  </div>`;
+}
+
+function lineupsHtml(s, t, events) {
+  let home = rosterOf(s, t.home.id);
+  let away = rosterOf(s, t.away.id);
+  const confirmed = home.players.some((p) => p.starter) && away.players.some((p) => p.starter);
+  let note = '';
+  if (!confirmed) {
+    const eh = mc.expected[t.home.id];
+    const ea = mc.expected[t.away.id];
+    if (eh === undefined || ea === undefined) return `<div class="league">${'<div class="skeleton"></div>'.repeat(5)}</div>`;
+    if (!eh && !ea) return `<div class="empty"><span class="big">📋</span>${tr('mc.noLineups')}</div>`;
+    home = eh; away = ea;
+    const from = [eh, ea].filter(Boolean).map((x) => `${esc(x === eh ? t.home.name : t.away.name)}: ${esc(tr('mc.lastVs', { team: x.from.opponent, date: x.from.date.toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' }) }))}`).join(' · ');
+    note = `<div class="mc-banner"><b>${tr('mc.expected')}</b> ${tr('mc.expectedNote')}<br><span class="mc-note">${from}</span></div>`;
+  }
+  const label = (team, lineup) => (lineup ? `<span class="pitch-label">${crestHtml(team)}${esc(team.short || team.name)} <b>${esc(lineup.formation || '')}</b></span>` : '');
+  return `${note}
+    <section class="mc-card lineups-card">
+      ${confirmed ? `<h3>${tr('mc.confirmed')}</h3>` : ''}
+      <div class="pitch-wrap">
+        <div class="pitch-top">${label(t.away, away)}</div>
+        ${pitchHtml(home, away, confirmed ? events : [])}
+        <div class="pitch-bottom">${label(t.home, home)}</div>
+      </div>
+    </section>
+    ${confirmed ? `<section class="mc-card"><h3>${tr('mc.subs')}</h3><div class="bench-grid">${benchHtml(t.home, home, events)}${benchHtml(t.away, away, events)}</div></section>` : ''}`;
+}
+
+const MC_STATS = [
+  ['possessionPct', 's.possession', 'pct100'], ['totalShots', 's.shots'], ['shotsOnTarget', 's.onTarget'],
+  ['blockedShots', 's.blocked'], ['wonCorners', 's.corners'], ['offsides', 's.offsides'], ['saves', 's.saves'],
+  ['totalPasses', 's.passes'], ['passPct', 's.passPct', 'pct1'], ['totalCrosses', 's.crosses'],
+  ['totalLongBalls', 's.longBalls'], ['totalTackles', 's.tackles'], ['interceptions', 's.interceptions'],
+  ['totalClearance', 's.clearances'], ['foulsCommitted', 's.fouls'], ['yellowCards', 's.yellow'], ['redCards', 's.red'],
+];
+function statsHtml(s, t) {
+  const of = (id) => Object.fromEntries(((s.boxscore?.teams || []).find((x) => String(x.team?.id) === id)?.statistics || [])
+    .map((x) => [x.name, x.displayValue]));
+  const h = of(t.home.id);
+  const a = of(t.away.id);
+  const rows = MC_STATS.filter(([k]) => h[k] != null && a[k] != null).map(([k, key, kind]) => {
+    let hv = parseFloat(h[k]) || 0;
+    let av = parseFloat(a[k]) || 0;
+    let hs = h[k];
+    let as = a[k];
+    if (kind === 'pct1') { hv *= 100; av *= 100; hs = `${Math.round(hv)}%`; as = `${Math.round(av)}%`; }
+    if (kind === 'pct100') { hs = `${h[k]}%`; as = `${a[k]}%`; }
+    const total = hv + av || 1;
+    const lead = hv > av ? 'h' : av > hv ? 'a' : '';
+    return `<div class="mc-stat">
+      <div class="stat-head"><span class="${lead === 'h' ? 'lead' : ''}">${esc(hs)}</span><span>${tr(key)}</span><span class="${lead === 'a' ? 'lead' : ''}">${esc(as)}</span></div>
+      <div class="stat-bar"><i class="h" style="flex:${hv / total}"></i><i class="a" style="flex:${av / total}"></i></div>
+    </div>`;
+  });
+  if (t.state === 'pre' || rows.length < 3) return `<div class="empty"><span class="big">📊</span>${tr('mc.noStats')}</div>`;
+  return `<section class="mc-card">
+    <div class="stats-teams">${crestHtml(t.home)}<b>${esc(t.home.short || t.home.name)}</b><span></span><b>${esc(t.away.short || t.away.name)}</b>${crestHtml(t.away)}</div>
+    <div class="stats">${rows.join('')}</div>
+  </section>`;
+}
+
+function commentaryHtml(s) {
+  const items = [...(s.commentary || [])].filter((c) => c.text).sort((a, b) => (b.sequence ?? 0) - (a.sequence ?? 0));
+  if (items.length < 2) return `<div class="empty"><span class="big">🎙️</span>${tr('mc.noCommentary')}</div>`;
+  return `<section class="mc-card"><ul class="commentary">${items.map((c) => {
+    const txt = c.text;
+    const cls = /^goal!/i.test(txt) ? 'goal' : /red card/i.test(txt) ? 'red' : /yellow card/i.test(txt) ? 'yellow' : /^substitution/i.test(txt) ? 'sub' : '';
+    return `<li class="${cls}"><span class="c-min">${esc(c.time?.displayValue || '')}</span><span class="c-text">${esc(txt)}</span></li>`;
+  }).join('')}</ul><p class="mc-note">${tr('mc.commentaryNote')}</p></section>`;
+}
+
+function renderMatch() {
+  const s = mc.data;
+  if (!s) return;
+  const t = mcTeams(s);
+  const events = keyEventsOf(s);
+  const tabs = MC_TABS.map((id) => `<a class="tab${id === mc.tab ? ' active' : ''}" href="#/match/${esc(mc.id)}/${id}">${tr(`mc.${id}`)}</a>`).join('');
+  let body = '';
+  if (mc.tab === 'overview') {
+    body = winProbHtml(winProbability(s, t), t) + timelineHtml(events, t) + formHtml(s, t) + infoHtml(s, t);
+  } else if (mc.tab === 'lineups') {
+    body = lineupsHtml(s, t, events);
+  } else if (mc.tab === 'stats') {
+    body = statsHtml(s, t);
+  } else {
+    body = commentaryHtml(s);
+  }
+  mcEl.innerHTML = `
+    <div class="mc-top"><button class="mc-back" data-mc-back><span class="back-ico">‹</span> ${tr('mc.back')}</button></div>
+    ${headerHtml(s, t, events)}
+    <div class="tabs subtabs mc-tabs">${tabs}</div>
+    ${body}`;
+  ui.updated.textContent = tr('updated', { time: timeStr(new Date()) });
+}
+
+async function loadExpected(s) {
+  const t = mcTeams(s);
+  const confirmed = rosterOf(s, t.home.id).players.some((p) => p.starter);
+  if (confirmed) return;
+  for (const team of [t.home, t.away]) {
+    if (mc.expected[team.id] !== undefined) continue;
+    try { mc.expected[team.id] = await expectedLineup(s, team.id); } catch { mc.expected[team.id] = null; }
+  }
+}
+
+async function showMatch(id, tab, force = false) {
+  const token = ++mc.token;
+  const changed = id !== mc.id;
+  mc.tab = tab;
+  if (changed) {
+    mc.id = id; mc.data = null; mc.expected = {};
+    mcEl.innerHTML = `<div class="mc-top"><button class="mc-back" data-mc-back><span class="back-ico">‹</span> ${tr('mc.back')}</button></div>${loadingHtml(6)}`;
+  } else if (mc.data && !force) {
+    renderMatch();
+  }
+  clearTimeout(mc.timer);
+  try {
+    const s = await getJSON(summaryUrl(id), { force: force || changed });
+    if (token !== mc.token) return;
+    mc.data = s;
+    renderMatch();
+    if (mc.tab === 'lineups') { await loadExpected(s); if (token === mc.token) renderMatch(); }
+    if (mcTeams(s).state === 'in') mc.timer = setTimeout(() => showMatch(mc.id, mc.tab, true), 30_000);
+  } catch (err) {
+    if (token !== mc.token) return;
+    mcEl.innerHTML = `<div class="mc-top"><button class="mc-back" data-mc-back><span class="back-ico">‹</span> ${tr('mc.back')}</button></div>${errorHtml(err.message)}`;
+  }
+}
+
+mcEl.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-mc-back]')) return;
+  if (history.length > 1 && window.GoalLineViews?.cameFromApp()) history.back();
+  else location.hash = '#/scores';
+});
+
+window.GoalLineMatch = {
+  show: (id, tab, force) => showMatch(id, MC_TABS.includes(tab) ? tab : 'overview', force),
+  hide: () => { clearTimeout(mc.timer); },
+  rerender: () => renderMatch(),
+};
