@@ -31,7 +31,7 @@
       deferredPrompt = null;
       btn.hidden = true;
     } else if (isIOS) {
-      toast('To install: tap <b>Share</b> then <b>Add to Home Screen</b>.');
+      toast(tr('iosInstall'));
     }
   });
 

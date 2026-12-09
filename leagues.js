@@ -21,14 +21,14 @@ const COMPETITIONS = [
   { slug: 'caf.nations', name: 'AFCON', country: '2025', logoId: 76, group: 'intl', minApps: 3 },
 ];
 const PICKER_GROUPS = [
-  { id: 'club', label: 'Club competitions' },
-  { id: 'intl', label: 'International' },
+  { id: 'club', label: 'grp.club' },
+  { id: 'intl', label: 'grp.intl' },
 ];
 const LEAGUE_TABS = [
-  { id: 'table', label: 'Table' },
-  { id: 'scorers', label: 'Top scorers' },
-  { id: 'assists', label: 'Assists' },
-  { id: 'ratings', label: 'Ratings' },
+  { id: 'table', label: 'lt.table' },
+  { id: 'scorers', label: 'lt.scorers' },
+  { id: 'assists', label: 'lt.assists' },
+  { id: 'ratings', label: 'lt.ratings' },
 ];
 const ESPN = 'https://site.api.espn.com/apis';
 const CACHE_MS = 5 * 60_000;
@@ -87,18 +87,24 @@ function loadingHtml(rows = 8) {
   return `<div class="league">${'<div class="skeleton"></div>'.repeat(rows)}</div>`;
 }
 function errorHtml(msg) {
-  return `<div class="error"><span class="big">📡</span>Couldn't load this (${esc(msg)}).<br><button data-action="retry">Try again</button></div>`;
+  return `<div class="error"><span class="big">📡</span>${tr('err.load', { err: esc(msg) })}<br><button data-action="retry">${tr('retry')}</button></div>`;
 }
 function markUpdated() {
-  ui.updated.textContent = `Updated ${timeStr(new Date())}`;
+  ui.updated.textContent = tr('updated', { time: timeStr(new Date()) });
 }
+// "5 minutes ago", "hace 2 horas", "منذ يومين"… in the chosen language.
 function timeAgo(date) {
   const s = Math.max(0, (Date.now() - date.getTime()) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
-  return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const rtf = new Intl.RelativeTimeFormat(uiLocale(), { numeric: 'auto', style: 'short' });
+  if (s < 60) return rtf.format(0, 'second');
+  if (s < 3600) return rtf.format(-Math.floor(s / 60), 'minute');
+  if (s < 86400) return rtf.format(-Math.floor(s / 3600), 'hour');
+  if (s < 86400 * 7) return rtf.format(-Math.floor(s / 86400), 'day');
+  return date.toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' });
+}
+// Country labels under competition names ("England" → "Inglaterra"); years pass through.
+function countryLabel(c) {
+  return STRINGS.en[`c.${c}`] ? tr(`c.${c}`) : c;
 }
 
 /* ---------------- Leagues view ---------------- */
@@ -106,15 +112,15 @@ function timeAgo(date) {
 function renderPicker(slug, tab) {
   ui.picker.innerHTML = PICKER_GROUPS.map((g) => `
     <div class="picker-group">
-      <span class="picker-label">${g.label}</span>
+      <span class="picker-label">${tr(g.label)}</span>
       <div class="picker-row">${COMPETITIONS.filter((l) => l.group === g.id).map((l) => `
         <a class="league-chip${l.slug === slug ? ' active' : ''}" href="#/leagues/${l.slug}/${tab}">
-          ${leagueLogo(l, 22)}<span><b>${esc(l.name)}</b><small>${esc(l.country)}</small></span>
+          ${leagueLogo(l, 22)}<span><b>${esc(l.name)}</b><small>${esc(countryLabel(l.country))}</small></span>
         </a>`).join('')}
       </div>
     </div>`).join('');
   ui.leagueTabs.innerHTML = LEAGUE_TABS.map((t) =>
-    `<a class="tab${t.id === tab ? ' active' : ''}" href="#/leagues/${slug}/${t.id}">${t.label}</a>`).join('');
+    `<a class="tab${t.id === tab ? ' active' : ''}" href="#/leagues/${slug}/${t.id}">${tr(t.label)}</a>`).join('');
 }
 
 async function showLeague(slug, tab, force = false) {
@@ -171,7 +177,7 @@ function tableHtml(data) {
       entries: [...(g.standings?.entries || [])].sort((a, b) => Number(stat(a, 'rank')) - Number(stat(b, 'rank'))),
     }))
     .filter((g) => g.entries.length > 1);
-  if (!groups.length) return '<div class="empty"><span class="big">📋</span>No table for this competition right now.</div>';
+  if (!groups.length) return `<div class="empty"><span class="big">📋</span>${tr('noTable')}</div>`;
 
   const zones = new Map();
   const legendHtml = () => {
@@ -183,17 +189,17 @@ function tableHtml(data) {
     const g = groups[0];
     const body = groupTableHtml(g.entries, zones, false);
     return `<div class="league table-card">
-      <div class="league-head"><span class="league-title">${esc(g.season || g.name || data.name)}${g.name && g.season && g.name !== g.season ? ` · ${esc(g.name)}` : ''}</span><span class="league-meta">${g.entries.length} teams</span></div>
+      <div class="league-head"><span class="league-title">${esc(g.season || g.name || data.name)}${g.name && g.season && g.name !== g.season ? ` · ${esc(g.name)}` : ''}</span><span class="league-meta">${tr('nTeams', { n: g.entries.length })}</span></div>
       ${body}${legendHtml()}
     </div>`;
   }
 
   const cards = groups.map((g) => `<div class="league table-card">
-      <div class="league-head"><span class="league-title">${esc(g.name)}</span><span class="league-meta">${g.entries.length} teams</span></div>
+      <div class="league-head"><span class="league-title">${esc(g.name)}</span><span class="league-meta">${tr('nTeams', { n: g.entries.length })}</span></div>
       ${groupTableHtml(g.entries, zones, true)}
     </div>`).join('');
   return `<div class="league table-card comp-head">
-      <div class="league-head"><span class="league-title">${esc(groups[0].season || data.name)}</span><span class="league-meta">${groups.length} groups</span></div>
+      <div class="league-head"><span class="league-title">${esc(groups[0].season || data.name)}</span><span class="league-meta">${tr('nGroups', { n: groups.length })}</span></div>
       ${legendHtml()}
     </div>
     <div class="groups-grid">${cards}</div>`;
@@ -222,7 +228,7 @@ function groupTableHtml(entries, zones, compact) {
   }).join('');
 
   return `<div class="table-scroll"><table class="standings">
-      <thead><tr><th>#</th><th class="team-cell">Team</th><th title="Played">P</th><th title="Won">W</th><th title="Drawn">D</th><th title="Lost">L</th><th class="${extra}" title="Goals for">GF</th><th class="${extra}" title="Goals against">GA</th><th title="Goal difference">GD</th><th title="Points">Pts</th></tr></thead>
+      <thead><tr><th>#</th><th class="team-cell">${tr('h.team')}</th><th title="${tr('h.played')}">${tr('h.p')}</th><th title="${tr('h.won')}">${tr('h.w')}</th><th title="${tr('h.drawn')}">${tr('h.d')}</th><th title="${tr('h.lost')}">${tr('h.l')}</th><th class="${extra}" title="${tr('h.goalsFor')}">${tr('h.gf')}</th><th class="${extra}" title="${tr('h.goalsAgainst')}">${tr('h.ga')}</th><th title="${tr('h.goalDiff')}">${tr('h.gd')}</th><th title="${tr('h.points')}">${tr('h.pts')}</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`;
 }
@@ -245,8 +251,8 @@ function playerCell(a) {
 function leadersHtml(data, kind) {
   const cat = (data.stats || []).find((s) => s.name === (kind === 'goals' ? 'goalsLeaders' : 'assistsLeaders'));
   const leaders = (cat?.leaders || []).slice(0, 30);
-  if (!leaders.length) return '<div class="empty"><span class="big">🥅</span>No stats yet this season.</div>';
-  const label = kind === 'goals' ? 'Goals' : 'Assists';
+  if (!leaders.length) return `<div class="empty"><span class="big">🥅</span>${tr('noStats')}</div>`;
+  const label = kind === 'goals' ? tr('goals') : tr('assists');
   let lastVal = null; let rank = 0;
   const rows = leaders.map((l, i) => {
     if (l.value !== lastVal) { rank = i + 1; lastVal = l.value; }
@@ -262,9 +268,9 @@ function leadersHtml(data, kind) {
     </tr>`;
   }).join('');
   return `<div class="league table-card">
-    <div class="league-head"><span class="league-title">${label} — ${esc(data.season?.displayName || '')}</span><span class="league-meta">Top ${leaders.length}</span></div>
+    <div class="league-head"><span class="league-title">${label} — ${esc(data.season?.displayName || '')}</span><span class="league-meta">${tr('topN', { n: leaders.length })}</span></div>
     <div class="table-scroll"><table class="standings leaders">
-      <thead><tr><th>#</th><th class="team-cell">Player</th><th title="Appearances">Apps</th><th class="hide-sm" title="Per match">Per game</th><th>${label}</th></tr></thead>
+      <thead><tr><th>#</th><th class="team-cell">${tr('h.player')}</th><th title="${tr('h.appsTitle')}">${tr('h.apps')}</th><th class="hide-sm">${tr('h.perGame')}</th><th>${label}</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
   </div>`;
@@ -293,7 +299,7 @@ function ratingsHtml(data, minApps = 5) {
     })
     .sort((a, b) => b.rating - a.rating || b.ga - a.ga)
     .slice(0, 30);
-  if (!list.length) return '<div class="empty"><span class="big">⭐</span>Not enough matches played yet.</div>';
+  if (!list.length) return `<div class="empty"><span class="big">⭐</span>${tr('notEnough')}</div>`;
 
   const rows = list.map((p, i) => {
     const r = p.rating;
@@ -309,12 +315,12 @@ function ratingsHtml(data, minApps = 5) {
     </tr>`;
   }).join('');
   return `<div class="league table-card">
-    <div class="league-head"><span class="league-title">Player ratings</span><span class="league-meta">Min. ${minApps} apps</span></div>
+    <div class="league-head"><span class="league-title">${tr('ratingsTitle')}</span><span class="league-meta">${tr('minApps', { n: minApps })}</span></div>
     <div class="table-scroll"><table class="standings leaders">
-      <thead><tr><th>#</th><th class="team-cell">Player</th><th title="Appearances">Apps</th><th title="Goals">G</th><th title="Assists">A</th><th class="hide-sm" title="Goals + assists">G+A</th><th>Rating</th></tr></thead>
+      <thead><tr><th>#</th><th class="team-cell">${tr('h.player')}</th><th title="${tr('h.appsTitle')}">${tr('h.apps')}</th><th title="${tr('goals')}">${tr('h.g')}</th><th title="${tr('assists')}">${tr('h.a')}</th><th class="hide-sm">${tr('h.gaSum')}</th><th>${tr('h.rating')}</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
-    <p class="table-note">GoalLine rating = 5 + 3 × (goals + assists) per appearance, capped at 10. Built from the league's top 50 scorers and top 50 assisters; it's not an official match rating.</p>
+    <p class="table-note">${tr('ratingsNote')}</p>
   </div>`;
 }
 
@@ -322,9 +328,9 @@ function ratingsHtml(data, minApps = 5) {
 
 async function showNews(mode, league, force = false) {
   const token = ++views.token;
-  ui.newsTabs.innerHTML = [['transfers', 'Transfers'], ['all', 'All news']].map(([id, label]) =>
+  ui.newsTabs.innerHTML = [['transfers', tr('news.transfers')], ['all', tr('news.all')]].map(([id, label]) =>
     `<a class="tab${id === mode ? ' active' : ''}" href="#/transfers/${id}/${league}">${label}</a>`).join('');
-  ui.newsLeagueTabs.innerHTML = [{ slug: 'all', name: 'All top 5' }, ...TOP5].map((l) =>
+  ui.newsLeagueTabs.innerHTML = [{ slug: 'all', name: tr('news.top5') }, ...TOP5].map((l) =>
     `<a class="tab${l.slug === league ? ' active' : ''}" href="#/transfers/${mode}/${l.slug}">${esc(l.name)}</a>`).join('');
   ui.newsContent.innerHTML = loadingHtml(5);
 
@@ -333,7 +339,7 @@ async function showNews(mode, league, force = false) {
   if (token !== views.token) return;
 
   const ok = results.map((r, i) => ({ r, l: sources[i] })).filter((x) => x.r.status === 'fulfilled');
-  if (!ok.length) { ui.newsContent.innerHTML = errorHtml(results[0].reason?.message || 'Network error'); return; }
+  if (!ok.length) { ui.newsContent.innerHTML = errorHtml(results[0].reason?.message || tr('networkError')); return; }
 
   const byId = new Map();
   for (const { r, l } of ok) {
@@ -351,7 +357,7 @@ async function showNews(mode, league, force = false) {
   items.sort((x, y) => new Date(y.a.published) - new Date(x.a.published));
 
   if (!items.length) {
-    ui.newsContent.innerHTML = '<div class="empty"><span class="big">📰</span>No transfer stories right now. Try “All news”.</div>';
+    ui.newsContent.innerHTML = `<div class="empty"><span class="big">📰</span>${tr('news.empty')}</div>`;
     return;
   }
 
@@ -361,7 +367,7 @@ async function showNews(mode, league, force = false) {
     return `<a class="news-card" href="${esc(a.links.web.href)}" target="_blank" rel="noopener">
       ${img ? `<div class="news-img"><img src="${esc(img)}" alt="" loading="lazy"></div>` : '<div class="news-img empty-img">⚽</div>'}
       <div class="news-body">
-        <div class="news-tags">${isRumour ? '<span class="tag rumour">Rumour</span>' : ''}${leagues.map((n) => `<span class="tag">${esc(n)}</span>`).join('')}</div>
+        <div class="news-tags">${isRumour ? `<span class="tag rumour">${tr('news.rumour')}</span>` : ''}${leagues.map((n) => `<span class="tag">${esc(n)}</span>`).join('')}</div>
         <h3>${esc(a.headline)}</h3>
         ${a.description ? `<p>${esc(a.description)}</p>` : ''}
         <span class="news-time">${esc(timeAgo(new Date(a.published)))}${a.byline ? ` · ${esc(a.byline)}` : ''}</span>
@@ -421,4 +427,6 @@ window.GoalLineViews = {
 };
 
 window.addEventListener('hashchange', () => route());
+// Redraw the Leagues / Transfers page in the new language (uses cached data).
+window.addEventListener('langchange', () => { if (views.current !== 'scores') route(); });
 route();

@@ -56,7 +56,7 @@ function ymd(d) {
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function timeStr(d) { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+function timeStr(d) { return d.toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' }); }
 function initials(name) {
   return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 }
@@ -147,7 +147,7 @@ async function load({ silent = false } = {}) {
 
   const ok = results.filter((r) => r.status === 'fulfilled');
   if (!ok.length) {
-    state.error = results[0].reason?.message || 'Network error';
+    state.error = results[0].reason?.message || tr('networkError');
     state.loaded = true;
     render();
     scheduleRefresh();
@@ -174,7 +174,7 @@ function detectGoals(matches) {
     const prev = state.lastScores.get(m.id);
     if (prev !== undefined && prev !== key && m.phase === 'in') {
       m.flash = true;
-      toast(`<b>GOAL!</b> ${esc(m.home.short)} ${esc(m.home.score)} – ${esc(m.away.score)} ${esc(m.away.short)}`);
+      toast(`<b>${tr('goal')}</b> ${esc(m.home.short)} ${esc(m.home.score)} – ${esc(m.away.score)} ${esc(m.away.short)}`);
     }
     state.lastScores.set(m.id, key);
   }
@@ -198,9 +198,9 @@ function renderDates() {
   let html = '';
   for (let i = -3; i <= 3; i++) {
     const d = addDays(today, i);
-    const label = i === 0 ? 'Today' : i === -1 ? 'Yesterday' : i === 1 ? 'Tomorrow'
-      : d.toLocaleDateString([], { weekday: 'short' });
-    const day = d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+    const label = i === 0 ? tr('today') : i === -1 ? tr('yesterday') : i === 1 ? tr('tomorrow')
+      : d.toLocaleDateString(uiLocale(), { weekday: 'short' });
+    const day = d.toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' });
     const active = sameDay(d, state.date) ? ' active' : '';
     html += `<button class="date-btn${active}" data-offset="${i}"><span class="dow">${label}</span><span class="day">${day}</span></button>`;
   }
@@ -240,7 +240,7 @@ function renderCounts() {
   els.liveCount.querySelector('b').textContent = liveTotal;
 
   if (state.lastUpdated) {
-    els.updated.textContent = `Updated ${timeStr(state.lastUpdated)}`;
+    els.updated.textContent = tr('updated', { time: timeStr(state.lastUpdated) });
   }
 }
 
@@ -250,7 +250,7 @@ function renderLeagueOptions() {
   const sorted = [...leagues].sort((a, b) =>
     leaguePriority(a[1]) - leaguePriority(b[1]) || a[1].localeCompare(b[1]));
   if (state.league !== 'all' && !leagues.has(state.league)) state.league = 'all';
-  els.leagueSelect.innerHTML = `<option value="all">All leagues (${leagues.size})</option>` +
+  els.leagueSelect.innerHTML = `<option value="all">${tr('allLeagues', { n: leagues.size })}</option>` +
     sorted.map(([k, n]) => `<option value="${esc(k)}"${k === state.league ? ' selected' : ''}>${esc(n)}</option>`).join('');
 }
 
@@ -266,20 +266,20 @@ function teamHtml(t, side, m) {
 
 function statusHtml(m) {
   if (m.phase === 'in') {
-    const label = m.statusName === 'STATUS_HALFTIME' ? 'HT' : (m.clock || 'LIVE');
+    const label = m.statusName === 'STATUS_HALFTIME' ? tr('st.HT') : (m.clock || tr('st.LIVE'));
     return `<div class="status live"><span class="dot"></span>${esc(label)}</div>`;
   }
   if (m.phase === 'pre') return `<div class="status">${timeStr(m.date)}</div>`;
-  if (m.phase === 'off') return `<div class="status">${esc(m.shortDetail || 'Off')}</div>`;
-  return `<div class="status">${esc(m.shortDetail || 'FT')}</div>`;
+  if (m.phase === 'off') return `<div class="status">${esc(trStatus(m.shortDetail || 'Off'))}</div>`;
+  return `<div class="status">${esc(trStatus(m.shortDetail || 'FT'))}</div>`;
 }
 
 function scoreHtml(m) {
   if (m.phase === 'pre' || m.phase === 'off' || m.home.score === '') {
-    return `<div class="score pre">${m.phase === 'off' ? '–' : 'vs'}</div>`;
+    return `<div class="score pre">${m.phase === 'off' ? '–' : esc(tr('vs'))}</div>`;
   }
   const pens = m.home.shootout != null && m.away.shootout != null
-    ? `<span class="pens">(${esc(m.home.shootout)}–${esc(m.away.shootout)} pens)</span>` : '';
+    ? `<span class="pens">${esc(tr('pens', { h: m.home.shootout, a: m.away.shootout }))}</span>` : '';
   return `<div class="score ${m.phase === 'in' ? 'live' : ''}">${esc(m.home.score)} - ${esc(m.away.score)}${pens}</div>`;
 }
 
@@ -296,22 +296,22 @@ function detailsHtml(m) {
   const evs = m.events.filter((e) => e.goal || e.red || e.yellow);
   if (evs.length) {
     html += '<ul class="timeline">' + evs.map((e) => {
-      const tags = [e.pen && !e.shootout ? 'pen' : '', e.og ? 'OG' : '', e.shootout ? 'shootout' : '']
-        .filter(Boolean).map((t) => ` <span class="note">(${t})</span>`).join('');
+      const tags = [e.pen && !e.shootout ? tr('ev.pen') : '', e.og ? tr('ev.og') : '', e.shootout ? tr('ev.shootout') : '']
+        .filter(Boolean).map((tag) => ` <span class="note">(${esc(tag)})</span>`).join('');
       const body = `${eventIcon(e)} ${esc(e.player || e.text)}${tags}`;
       const isHome = e.teamId === m.home.id;
       return `<li><span class="ev-home">${isHome ? body : ''}</span><span class="min">${esc(e.minute)}</span><span>${isHome ? '' : body}</span></li>`;
     }).join('') + '</ul>';
   } else if (m.phase !== 'pre') {
-    html += '<p class="muted-note">No goals or cards yet.</p>';
+    html += `<p class="muted-note">${tr('noEvents')}</p>`;
   }
 
   const statDefs = [
-    ['possessionPct', 'Possession', '%'],
-    ['totalShots', 'Shots', ''],
-    ['shotsOnTarget', 'Shots on target', ''],
-    ['wonCorners', 'Corners', ''],
-    ['foulsCommitted', 'Fouls', ''],
+    ['possessionPct', tr('s.possession'), '%'],
+    ['totalShots', tr('s.shots'), ''],
+    ['shotsOnTarget', tr('s.onTarget'), ''],
+    ['wonCorners', tr('s.corners'), ''],
+    ['foulsCommitted', tr('s.fouls'), ''],
   ];
   const rows = statDefs.filter(([k]) => m.home.stats[k] != null && m.away.stats[k] != null).map(([k, label, unit]) => {
     const h = parseFloat(m.home.stats[k]) || 0;
@@ -323,11 +323,11 @@ function detailsHtml(m) {
   if (rows.length && m.phase !== 'pre') html += `<div class="stats">${rows.join('')}</div>`;
 
   const info = [
-    `🗓 ${m.date.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+    `🗓 ${m.date.toLocaleString(uiLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
     m.stage && `🏆 ${esc(m.stage)}`,
     m.venue && `🏟 ${esc(m.venue)}`,
     m.broadcast && `📺 ${esc(m.broadcast)}`,
-    m.link && `<a href="${esc(m.link)}" target="_blank" rel="noopener">Full match centre ↗</a>`,
+    m.link && `<a href="${esc(m.link)}" target="_blank" rel="noopener">${tr('matchCentre')}</a>`,
   ].filter(Boolean);
   html += `<div class="info">${info.map((i) => `<span>${i}</span>`).join('')}</div>`;
   return html;
@@ -375,15 +375,15 @@ function renderContent() {
     return;
   }
   if (state.error && !state.matches.length) {
-    els.content.innerHTML = `<div class="error"><span class="big">📡</span>Couldn't load scores (${esc(state.error)}).<br>Check your connection.<br><button id="retry">Try again</button></div>`;
+    els.content.innerHTML = `<div class="error"><span class="big">📡</span>${tr('err.scores', { err: esc(state.error) })}<br>${tr('err.check')}<br><button id="retry">${tr('retry')}</button></div>`;
     return;
   }
 
   const list = state.matches.filter(matchesFilter);
   if (!list.length) {
-    const msg = state.filter === 'live' ? 'No matches are live right now.'
-      : state.query ? `No matches found for “${esc(state.query)}”.`
-      : 'No matches on this day.';
+    const msg = state.filter === 'live' ? tr('empty.live')
+      : state.query ? tr('empty.search', { q: esc(state.query) })
+      : tr('empty.day');
     els.content.innerHTML = `<div class="empty"><span class="big">🥅</span>${msg}</div>`;
     return;
   }
@@ -413,8 +413,8 @@ function renderContent() {
       <div class="league-head">
         <span class="league-title">${esc(g.name)}</span>
         <span class="league-meta">
-          ${g.live ? `<span class="live-tag"><span class="dot"></span>${g.live} live</span>` : ''}
-          <span>${g.matches.length} match${g.matches.length === 1 ? '' : 'es'}</span>
+          ${g.live ? `<span class="live-tag"><span class="dot"></span>${tr('nLive', { n: g.live })}</span>` : ''}
+          <span>${tr('nMatches', { n: g.matches.length })}</span>
         </span>
       </div>
       ${g.matches.map(matchHtml).join('')}
@@ -426,7 +426,7 @@ function renderContent() {
 // Desktop: competitions list beside the matches (hidden on phones, where the dropdown is used).
 function renderSidebar() {
   const sb = document.getElementById('compSidebar');
-  if (!state.loaded) { sb.innerHTML = '<div class="side-title">Competitions</div>' + '<div class="skeleton side-skel"></div>'.repeat(6); return; }
+  if (!state.loaded) { sb.innerHTML = `<div class="side-title">${tr('side.comps')}</div>` + '<div class="skeleton side-skel"></div>'.repeat(6); return; }
   const leagues = new Map();
   for (const m of state.matches) {
     const l = leagues.get(m.leagueKey) || { name: m.league, n: 0, live: 0 };
@@ -442,11 +442,11 @@ function renderSidebar() {
       <span class="side-count">${n}</span>
     </button>`;
   const tables = typeof COMPETITIONS !== 'undefined'
-    ? `<div class="side-title">League tables</div>${COMPETITIONS.map((c) =>
+    ? `<div class="side-title">${tr('side.tables')}</div>${COMPETITIONS.map((c) =>
       `<a class="side-item" href="#/leagues/${c.slug}/table"><span class="side-name">${esc(c.name)}</span><span class="side-count">›</span></a>`).join('')}`
     : '';
-  sb.innerHTML = `<div class="side-title">Competitions · ${state.date.toLocaleDateString([], { day: 'numeric', month: 'short' })}</div>
-    ${item('all', 'All competitions', state.matches.length, totalLive)}
+  sb.innerHTML = `<div class="side-title">${tr('side.comps')} · ${state.date.toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' })}</div>
+    ${item('all', tr('side.all'), state.matches.length, totalLive)}
     ${sorted.map(([k, l]) => item(k, l.name, l.n, l.live)).join('')}
     ${tables}`;
 }
@@ -555,3 +555,6 @@ window.GoalLineScores = {
   show() { if (state.loaded) load({ silent: true }); else load(); },
   hide() { clearTimeout(state.timer); },
 };
+
+// Redraw everything in the new language (no refetch needed).
+window.addEventListener('langchange', () => render());
