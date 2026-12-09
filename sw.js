@@ -2,14 +2,16 @@
  * - App files and ESPN data: network first, fall back to the last saved copy when offline.
  * - Team/league logos and photos: saved copy first (they rarely change). */
 
-const VERSION = 'goalline-v3';
+const VERSION = 'goalline-v4';
 const SHELL = [
   './', './index.html', './styles.css', './i18n.js', './favs.js', './app.js', './leagues.js', './pwa.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(VERSION)
+    .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -22,12 +24,15 @@ self.addEventListener('activate', (event) => {
 
 async function networkFirst(request) {
   const cache = await caches.open(VERSION);
+  const sameOrigin = new URL(request.url).origin === self.location.origin;
   try {
-    const res = await fetch(request);
+    // App files: always re-check with the server (GitHub Pages lets browsers keep
+    // files 10 minutes, which could mix old and new files right after an update).
+    const res = await fetch(request, sameOrigin ? { cache: 'no-cache' } : undefined);
     if (res.ok) cache.put(request, res.clone());
     return res;
   } catch (err) {
-    const hit = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
+    const hit = await cache.match(request, { ignoreSearch: sameOrigin });
     if (hit) return hit;
     throw err;
   }
