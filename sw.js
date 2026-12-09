@@ -2,9 +2,9 @@
  * - App files and ESPN data: network first, fall back to the last saved copy when offline.
  * - Team/league logos and photos: saved copy first (they rarely change). */
 
-const VERSION = 'goalline-v2';
+const VERSION = 'goalline-v3';
 const SHELL = [
-  './', './index.html', './styles.css', './i18n.js', './app.js', './leagues.js', './pwa.js',
+  './', './index.html', './styles.css', './i18n.js', './favs.js', './app.js', './leagues.js', './pwa.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png',
 ];
 
@@ -51,4 +51,16 @@ self.addEventListener('fetch', (event) => {
   } else if (url.origin === self.location.origin || url.hostname.endsWith('api.espn.com')) {
     event.respondWith(networkFirst(request));
   }
+});
+
+// Tapping a goal alert opens GoalLine (or focuses it if already open).
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || './#/scores';
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((w) => w.url.startsWith(self.registration.scope));
+    if (win) { await win.focus(); return; }
+    await self.clients.openWindow(url);
+  })());
 });

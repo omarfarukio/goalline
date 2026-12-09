@@ -27,6 +27,7 @@ const state = {
   error: null,
   open: new Set(),
   lastScores: new Map(),
+  lastPhase: new Map(),
   lastUpdated: null,
   timer: null,
   requestId: 0,
@@ -167,17 +168,41 @@ async function load({ silent = false } = {}) {
   scheduleRefresh();
 }
 
+const hasFav = (m) => isFav(m.home.id) || isFav(m.away.id);
+const scoreLine = (m) => `${m.home.name} ${m.home.score}–${m.away.score} ${m.away.name}`;
+
 // Flash rows and show a toast when a live match's score changes between refreshes.
+// For "My teams" matches also send a notification (goal, kick-off, full time).
 function detectGoals(matches) {
   for (const m of matches) {
     const key = `${m.home.score}-${m.away.score}`;
     const prev = state.lastScores.get(m.id);
-    if (prev !== undefined && prev !== key && m.phase === 'in') {
+    const prevPhase = state.lastPhase.get(m.id);
+    const mine = hasFav(m);
+    // Only a real increase counts (blank → 0-0 at kick-off or a VAR-cancelled goal don't).
+    const goals = (k) => String(k).split('-').reduce((s, n) => s + (parseInt(n, 10) || 0), 0);
+    if (prev !== undefined && m.phase === 'in' && goals(key) > goals(prev)) {
       m.flash = true;
-      toast(`<b>${tr('goal')}</b> ${esc(m.home.short)} ${esc(m.home.score)} – ${esc(m.away.score)} ${esc(m.away.short)}`);
+      toast(`<b>${mine ? '⭐ ' : ''}${tr('goal')}</b> ${esc(m.home.short)} ${esc(m.home.score)} – ${esc(m.away.score)} ${esc(m.away.short)}`);
+      if (mine) {
+        const last = [...m.events].reverse().find((e) => e.goal);
+        notifyFav(`⚽ ${tr('goal')}`, scoreLine(m) + (last?.player ? `\n${last.player} ${last.minute}` : ''), `goal-${m.id}-${key}`);
+      }
+    }
+    if (mine && prevPhase) {
+      if (prevPhase === 'pre' && m.phase === 'in') notifyFav(tr('n.kickoff'), `${m.home.name} – ${m.away.name}`, `ko-${m.id}`);
+      if (prevPhase === 'in' && m.phase === 'post') notifyFav(tr('n.ft'), scoreLine(m), `ft-${m.id}`);
     }
     state.lastScores.set(m.id, key);
+    state.lastPhase.set(m.id, m.phase);
   }
+}
+
+// With alerts on, keep checking today's scores even in the background or on another
+// page while one of "My teams" still has a match to play or in progress.
+function watchingFavs() {
+  return notifyOn() && sameDay(state.date, new Date()) &&
+    state.matches.some((m) => hasFav(m) && (m.phase === 'pre' || m.phase === 'in'));
 }
 
 function scheduleRefresh() {
@@ -186,7 +211,7 @@ function scheduleRefresh() {
   const anyLive = state.matches.some((m) => m.phase === 'in');
   // Keep polling for today (matches may kick off) or whenever something is live.
   const onScores = !document.getElementById('view-scores').hidden;
-  if ((isToday || anyLive || state.error) && !document.hidden && onScores) {
+  if (((isToday || anyLive || state.error) && !document.hidden && onScores) || watchingFavs()) {
     state.timer = setTimeout(() => load({ silent: true }), REFRESH_MS);
   }
 }
@@ -211,6 +236,7 @@ function matchesFilter(m) {
   if (state.filter === 'live' && m.phase !== 'in') return false;
   if (state.filter === 'post' && m.phase !== 'post') return false;
   if (state.filter === 'pre' && m.phase !== 'pre') return false;
+  if (state.filter === 'mine' && !hasFav(m)) return false;
   if (state.league !== 'all' && m.leagueKey !== state.league) return false;
   if (state.query) {
     const q = state.query.toLowerCase();
@@ -228,6 +254,7 @@ function renderCounts() {
     live: base.filter((m) => m.phase === 'in').length,
     post: base.filter((m) => m.phase === 'post').length,
     pre: base.filter((m) => m.phase === 'pre').length,
+    mine: base.filter(hasFav).length,
   };
   els.tabs.querySelectorAll('.tab').forEach((t) => {
     t.classList.toggle('active', t.dataset.filter === state.filter);
@@ -260,8 +287,9 @@ function teamHtml(t, side, m) {
   const logo = t.logo
     ? `<img class="logo" src="${esc(t.logo)}" alt="" loading="lazy" data-initials="${esc(initials(t.name))}">`
     : `<span class="logo-fallback">${esc(initials(t.name))}</span>`;
+  const mark = isFav(t.id) ? '<span class="fav-mark" aria-hidden="true">★</span>' : '';
   const name = `<span class="team-name" title="${esc(t.name)}">${esc(t.name)}</span>`;
-  return `<div class="${cls}">${side === 'home' ? name + logo : logo + name}</div>`;
+  return `<div class="${cls}">${side === 'home' ? mark + name + logo : logo + name + mark}</div>`;
 }
 
 function statusHtml(m) {
@@ -291,7 +319,7 @@ function eventIcon(e) {
 }
 
 function detailsHtml(m) {
-  let html = '';
+  let html = `<div class="follow-bar">${followBtnHtml(m.home)}${followBtnHtml(m.away)}</div>`;
 
   const evs = m.events.filter((e) => e.goal || e.red || e.yellow);
   if (evs.length) {
@@ -347,7 +375,8 @@ function stackedTeamsHtml(m) {
   const line = (t) => {
     const cls = decided ? (t.winner ? ' winner' : ' loser') : '';
     const pens = showScore && t.shootout != null ? `<small>(${esc(t.shootout)})</small>` : '';
-    return `<div class="m-team${cls}">${crestHtml(t)}<span class="team-name">${esc(t.name)}</span>
+    const mark = isFav(t.id) ? '<span class="fav-mark" aria-hidden="true">★</span>' : '';
+    return `<div class="m-team${cls}">${crestHtml(t)}<span class="team-name">${esc(t.name)}</span>${mark}
       <span class="m-score${m.phase === 'in' ? ' live' : ''}">${pens}${showScore ? esc(t.score) : ''}</span></div>`;
   };
   return `<div class="m-teams">${line(m.home)}${line(m.away)}</div>`;
@@ -356,7 +385,8 @@ function stackedTeamsHtml(m) {
 function matchHtml(m) {
   const open = state.open.has(m.id) ? ' open' : '';
   const flash = m.flash ? ' goal-flash' : '';
-  return `<div class="match${open}${flash}" data-id="${esc(m.id)}">
+  const fav = hasFav(m) ? ' fav' : '';
+  return `<div class="match${open}${flash}${fav}" data-id="${esc(m.id)}">
     <button class="match-row" aria-expanded="${!!open}">
       ${statusHtml(m)}
       ${teamHtml(m.home, 'home', m)}
@@ -379,12 +409,15 @@ function renderContent() {
     return;
   }
 
+  const myBar = state.filter === 'mine' ? myTeamsBarHtml() : '';
   const list = state.matches.filter(matchesFilter);
   if (!list.length) {
     const msg = state.filter === 'live' ? tr('empty.live')
       : state.query ? tr('empty.search', { q: esc(state.query) })
+      : state.filter === 'mine' ? (favList().length ? tr('fav.noMatches') : tr('fav.empty'))
       : tr('empty.day');
-    els.content.innerHTML = `<div class="empty"><span class="big">🥅</span>${msg}</div>`;
+    const icon = state.filter === 'mine' ? '⭐' : '🥅';
+    els.content.innerHTML = `${myBar}<div class="empty"><span class="big">${icon}</span>${msg}</div>`;
     return;
   }
 
@@ -397,18 +430,22 @@ function renderContent() {
   const sorted = [...groups.values()].map((g) => {
     g.matches.sort((a, b) => a.date - b.date || a.home.name.localeCompare(b.home.name));
     g.live = g.matches.filter((m) => m.phase === 'in').length;
+    g.fav = g.matches.some(hasFav);
     return g;
   }).sort((a, b) =>
+    (b.fav - a.fav) ||
     (b.live > 0) - (a.live > 0) ||
     leaguePriority(a.name) - leaguePriority(b.name) ||
     a.name.localeCompare(b.name));
 
   // Within the "All" view, keep live games at the top of each league.
   if (state.filter === 'all') {
-    for (const g of sorted) g.matches.sort((a, b) => phaseOrder[a.phase] - phaseOrder[b.phase] || a.date - b.date);
+    for (const g of sorted) {
+      g.matches.sort((a, b) => hasFav(b) - hasFav(a) || phaseOrder[a.phase] - phaseOrder[b.phase] || a.date - b.date);
+    }
   }
 
-  els.content.innerHTML = sorted.map((g) => `
+  els.content.innerHTML = myBar + sorted.map((g) => `
     <section class="league">
       <div class="league-head">
         <span class="league-title">${esc(g.name)}</span>
@@ -421,6 +458,17 @@ function renderContent() {
     </section>`).join('');
 
   for (const m of state.matches) delete m.flash;
+}
+
+// Followed teams as chips (tap the star to unfollow) plus the alerts switch.
+function myTeamsBarHtml() {
+  const favs = favList();
+  if (!favs.length) return '';
+  return `<div class="my-teams-bar">
+    <div class="my-chips">${favs.map((t) =>
+      `<span class="my-chip">${crestHtml(t)}<span class="team-name">${esc(t.name)}</span>${favStarHtml(t)}</span>`).join('')}</div>
+    ${notifyBtnHtml()}
+  </div>`;
 }
 
 // Desktop: competitions list beside the matches (hidden on phones, where the dropdown is used).
@@ -445,7 +493,13 @@ function renderSidebar() {
     ? `<div class="side-title">${tr('side.tables')}</div>${COMPETITIONS.map((c) =>
       `<a class="side-item" href="#/leagues/${c.slug}/table"><span class="side-name">${esc(c.name)}</span><span class="side-count">›</span></a>`).join('')}`
     : '';
-  sb.innerHTML = `<div class="side-title">${tr('side.comps')} · ${state.date.toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' })}</div>
+  const favs = favList();
+  const mineToday = state.matches.filter(hasFav).length;
+  const mySection = favs.length ? `<div class="side-title side-title-row"><span>★ ${tr('fav.title')}</span>
+      <button class="side-link" data-mine="1">${tr('nMatches', { n: mineToday })}</button></div>
+    ${favs.map((t) => `<div class="side-item fav-row">${crestHtml(t)}<span class="side-name">${esc(t.name)}</span>${favStarHtml(t)}</div>`).join('')}
+    <div class="side-notify">${notifyBtnHtml()}</div>` : '';
+  sb.innerHTML = `${mySection}<div class="side-title">${tr('side.comps')} ·${state.date.toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' })}</div>
     ${item('all', tr('side.all'), state.matches.length, totalLive)}
     ${sorted.map(([k, l]) => item(k, l.name, l.n, l.live)).join('')}
     ${tables}`;
@@ -475,6 +529,7 @@ els.dates.addEventListener('click', (e) => {
   state.date = addDays(startOfDay(new Date()), Number(btn.dataset.offset));
   state.open.clear();
   state.lastScores.clear();
+  state.lastPhase.clear();
   state.matches = [];
   load();
 });
@@ -501,6 +556,13 @@ els.leagueSelect.addEventListener('change', () => {
 });
 
 document.getElementById('compSidebar').addEventListener('click', (e) => {
+  if (e.target.closest('[data-mine]')) {
+    state.filter = 'mine';
+    renderCounts();
+    renderContent();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   const btn = e.target.closest('button.side-item');
   if (!btn) return;
   state.league = btn.dataset.league;
@@ -546,7 +608,7 @@ els.refreshBtn.addEventListener('click', () => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) clearTimeout(state.timer);
+  if (document.hidden) { if (!watchingFavs()) clearTimeout(state.timer); }
   else if (window.GoalLineViews?.current() === 'scores') load({ silent: true });
 });
 
@@ -558,3 +620,11 @@ window.GoalLineScores = {
 
 // Redraw everything in the new language (no refetch needed).
 window.addEventListener('langchange', () => render());
+
+// Following/unfollowing a team: redraw highlights, counts and the My teams lists.
+window.addEventListener('favchange', () => {
+  renderCounts();
+  renderSidebar();
+  renderContent();
+  scheduleRefresh();
+});

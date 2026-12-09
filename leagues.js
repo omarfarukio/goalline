@@ -215,7 +215,7 @@ function groupTableHtml(entries, zones, compact) {
     const gdCls = gd.startsWith('+') && gd !== '+0' ? 'pos' : gd.startsWith('-') ? 'neg' : '';
     return `<tr style="--zone:${color}">
       <td class="pos-cell">${esc(stat(e, 'rank'))}</td>
-      <td class="team-cell"><span class="team-inline">${teamLogo(e.team)}<span class="team-name">${esc(e.team.displayName)}</span></span></td>
+      <td class="team-cell"><span class="team-inline">${favStarHtml({ id: e.team.id, name: e.team.displayName, logo: e.team.logos?.[0]?.href })}${teamLogo(e.team)}<span class="team-name">${esc(e.team.displayName)}</span></span></td>
       <td>${esc(stat(e, 'gamesPlayed'))}</td>
       <td>${esc(stat(e, 'wins'))}</td>
       <td>${esc(stat(e, 'ties'))}</td>

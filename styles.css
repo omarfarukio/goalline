@@ -470,3 +470,67 @@ a.tab { text-decoration: none; }
   .lang-pick { padding-inline: 8px 2px; }
   .lang-pick select { max-width: 92px; }
 }
+
+/* ---------- My teams (favourites) ---------- */
+.fav-btn {
+  display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: #4b5a67;
+  -webkit-tap-highlight-color: transparent;
+}
+.fav-btn svg, .follow-btn svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.fav-btn:hover { color: var(--yellow); background: rgba(250, 204, 21, .08); }
+.fav-btn.on, .follow-btn.on { color: var(--yellow); }
+.fav-btn.on svg, .follow-btn.on svg { fill: currentColor; }
+.team-inline .fav-btn { margin-inline-end: -4px; }
+
+.fav-mark { color: var(--yellow); font-size: 12px; flex: none; }
+.match.fav { box-shadow: inset 3px 0 0 var(--yellow); }
+[dir="rtl"] .match.fav { box-shadow: inset -3px 0 0 var(--yellow); }
+
+.follow-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+.follow-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px; max-width: 100%;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 13px;
+}
+.follow-btn:hover { border-color: #4b5a67; color: var(--text); }
+.follow-btn.on { border-color: rgba(250, 204, 21, .45); background: rgba(250, 204, 21, .08); }
+.follow-team { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.follow-label { font-size: 12px; }
+.follow-btn.on .follow-label { color: #fde047; }
+
+.tab-mine .star-ico { color: var(--yellow); }
+.tab-mine.active .star-ico { color: #a16207; }
+
+.my-teams-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px; margin-bottom: 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.my-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.my-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 2px 2px 8px;
+  border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-size: 13px;
+}
+[dir="rtl"] .my-chip { padding: 2px 8px 2px 2px; }
+.my-chip .logo, .my-chip .logo-fallback { width: 18px; height: 18px; font-size: 7px; }
+
+.notify-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 12px;
+  border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 13px; font-weight: 600;
+}
+.notify-btn:hover { color: var(--text); border-color: #4b5a67; }
+.notify-btn.on { color: #bbf7d0; border-color: var(--accent); background: var(--accent-soft); }
+
+.side-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side-title-row span { color: var(--yellow); }
+.side-link {
+  border: 0; background: transparent; color: var(--accent); font-size: 11px; font-weight: 600;
+  text-transform: none; letter-spacing: 0; padding: 0;
+}
+.side-link:hover { text-decoration: underline; }
+.fav-row { cursor: default; }
+.fav-row:hover { background: transparent; }
+.fav-row .logo, .fav-row .logo-fallback { width: 18px; height: 18px; font-size: 7px; }
+.fav-row .fav-btn { width: 24px; height: 24px; }
+.side-notify { padding: 6px 4px 4px; }
+.side-notify .notify-btn { width: 100%; justify-content: center; font-size: 12px; }
