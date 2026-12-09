@@ -224,11 +224,12 @@ function groupTableHtml(entries, zones, compact) {
       <td class="${extra}">${esc(stat(e, 'pointsAgainst'))}</td>
       <td class="gd ${gdCls}">${esc(gd)}</td>
       <td class="pts">${esc(stat(e, 'points'))}</td>
+      <td class="tm-cell"><a class="tm-mini" href="${esc(transfermarktSearch(e.team.displayName))}" target="_blank" rel="noopener" title="${esc(tr('t.squadValue'))}: ${esc(e.team.displayName)}" aria-label="${esc(tr('t.squadValue'))}: ${esc(e.team.displayName)}">💶</a></td>
     </tr>`;
   }).join('');
 
   return `<div class="table-scroll"><table class="standings">
-      <thead><tr><th>#</th><th class="team-cell">${tr('h.team')}</th><th title="${tr('h.played')}">${tr('h.p')}</th><th title="${tr('h.won')}">${tr('h.w')}</th><th title="${tr('h.drawn')}">${tr('h.d')}</th><th title="${tr('h.lost')}">${tr('h.l')}</th><th class="${extra}" title="${tr('h.goalsFor')}">${tr('h.gf')}</th><th class="${extra}" title="${tr('h.goalsAgainst')}">${tr('h.ga')}</th><th title="${tr('h.goalDiff')}">${tr('h.gd')}</th><th title="${tr('h.points')}">${tr('h.pts')}</th></tr></thead>
+      <thead><tr><th>#</th><th class="team-cell">${tr('h.team')}</th><th title="${tr('h.played')}">${tr('h.p')}</th><th title="${tr('h.won')}">${tr('h.w')}</th><th title="${tr('h.drawn')}">${tr('h.d')}</th><th title="${tr('h.lost')}">${tr('h.l')}</th><th class="${extra}" title="${tr('h.goalsFor')}">${tr('h.gf')}</th><th class="${extra}" title="${tr('h.goalsAgainst')}">${tr('h.ga')}</th><th title="${tr('h.goalDiff')}">${tr('h.gd')}</th><th title="${tr('h.points')}">${tr('h.pts')}</th><th class="tm-cell" title="${tr('t.squadValue')}">💶</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`;
 }

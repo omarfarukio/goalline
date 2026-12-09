@@ -169,6 +169,7 @@ function headerHtml(s, t, events) {
       ${crestHtml(team)}
       <span class="mc-team-name">${esc(team.name)}</span>
       ${favStarHtml(team)}
+      <a class="tm-small" href="${esc(transfermarktSearch(team.name))}" target="_blank" rel="noopener">💶 ${esc(tr('t.squadValue'))} ↗</a>
       <ul class="mc-scorers">${scorers(team.id)}</ul>
     </div>`;
   return `<div class="mc-header">

@@ -716,6 +716,35 @@ for (const [code, s] of Object.entries(PLAYER_STRINGS)) Object.assign(STRINGS[co
 const PHOTO_CREDIT = { en: 'Photo: Wikimedia Commons', es: 'Foto: Wikimedia Commons', pt: 'Foto: Wikimedia Commons', fr: 'Photo : Wikimedia Commons', de: 'Foto: Wikimedia Commons', ar: 'الصورة: ويكيميديا كومنز', hi: 'फ़ोटो: विकिमीडिया कॉमन्स', bn: 'ছবি: উইকিমিডিয়া কমন্স' };
 for (const [code, s] of Object.entries(PHOTO_CREDIT)) STRINGS[code]['photo.credit'] = s;
 
+// Transfers and market value links.
+const TRANSFER_STRINGS = {
+  en: { 't.title': 'Transfer history', 't.loan': 'Loan', 't.free': 'Free transfer', 't.undisclosed': 'Undisclosed fee', 't.none': 'No transfers on record.',
+    't.marketValue': 'Market value on Transfermarkt', 't.squadValue': 'Squad value',
+    't.tmNote': 'Market values are Transfermarkt’s estimates; they open on Transfermarkt’s website.' },
+  es: { 't.title': 'Historial de traspasos', 't.loan': 'Cesión', 't.free': 'Libre', 't.undisclosed': 'Cifra no revelada', 't.none': 'No hay traspasos registrados.',
+    't.marketValue': 'Valor de mercado en Transfermarkt', 't.squadValue': 'Valor de la plantilla',
+    't.tmNote': 'Los valores de mercado son estimaciones de Transfermarkt y se abren en su web.' },
+  pt: { 't.title': 'Histórico de transferências', 't.loan': 'Empréstimo', 't.free': 'Livre', 't.undisclosed': 'Valor não divulgado', 't.none': 'Nenhuma transferência registrada.',
+    't.marketValue': 'Valor de mercado no Transfermarkt', 't.squadValue': 'Valor do elenco',
+    't.tmNote': 'Os valores de mercado são estimativas do Transfermarkt e abrem no site deles.' },
+  fr: { 't.title': 'Historique des transferts', 't.loan': 'Prêt', 't.free': 'Libre', 't.undisclosed': 'Montant non communiqué', 't.none': 'Aucun transfert enregistré.',
+    't.marketValue': 'Valeur marchande sur Transfermarkt', 't.squadValue': 'Valeur de l’effectif',
+    't.tmNote': 'Les valeurs marchandes sont des estimations de Transfermarkt et s’ouvrent sur leur site.' },
+  de: { 't.title': 'Transferhistorie', 't.loan': 'Leihe', 't.free': 'Ablösefrei', 't.undisclosed': 'Ablöse unbekannt', 't.none': 'Keine Transfers verzeichnet.',
+    't.marketValue': 'Marktwert bei Transfermarkt', 't.squadValue': 'Kaderwert',
+    't.tmNote': 'Marktwerte sind Schätzungen von Transfermarkt und öffnen sich auf deren Website.' },
+  ar: { 't.title': 'سجل الانتقالات', 't.loan': 'إعارة', 't.free': 'انتقال حر', 't.undisclosed': 'مبلغ غير معلن', 't.none': 'لا توجد انتقالات مسجلة.',
+    't.marketValue': 'القيمة السوقية على Transfermarkt', 't.squadValue': 'قيمة الفريق',
+    't.tmNote': 'القيم السوقية تقديرات من Transfermarkt وتُفتح على موقعه.' },
+  hi: { 't.title': 'ट्रांसफ़र इतिहास', 't.loan': 'लोन', 't.free': 'फ़्री ट्रांसफ़र', 't.undisclosed': 'रकम अघोषित', 't.none': 'कोई ट्रांसफ़र दर्ज नहीं है।',
+    't.marketValue': 'Transfermarkt पर मार्केट वैल्यू', 't.squadValue': 'स्क्वॉड वैल्यू',
+    't.tmNote': 'मार्केट वैल्यू Transfermarkt के अनुमान हैं और उनकी वेबसाइट पर खुलते हैं।' },
+  bn: { 't.title': 'ট্রান্সফার ইতিহাস', 't.loan': 'লোন', 't.free': 'ফ্রি ট্রান্সফার', 't.undisclosed': 'অর্থের পরিমাণ অপ্রকাশিত', 't.none': 'কোনো ট্রান্সফারের তথ্য নেই।',
+    't.marketValue': 'Transfermarkt-এ বাজারমূল্য', 't.squadValue': 'দলের বাজারমূল্য',
+    't.tmNote': 'বাজারমূল্য Transfermarkt-এর অনুমান; এগুলো তাদের ওয়েবসাইটে খুলবে।' },
+};
+for (const [code, s] of Object.entries(TRANSFER_STRINGS)) Object.assign(STRINGS[code], s);
+
 const I18N = (() => {
   const saved = localStorage.getItem('goalline.lang');
   const browser = (navigator.language || 'en').slice(0, 2).toLowerCase();

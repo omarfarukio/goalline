@@ -82,7 +82,63 @@ async function loadCareer(id) {
   return { teams, rows: out };
 }
 
+// Transfer history (ESPN). Each move links to the clubs' records, which we resolve for names.
+async function loadTransfers(id) {
+  const data = await getJSON(`https://sports.core.api.espn.com/v2/sports/soccer/athletes/${encodeURIComponent(id)}/transactions`);
+  const https = (u) => String(u || '').replace(/^http:/, 'https:');
+  const teamOf = async (ref) => {
+    if (!ref) return null;
+    const tid = (ref.match(/teams\/(\d+)/) || [])[1] || '';
+    try {
+      const t = await getJSON(https(ref));
+      return { id: tid, name: t.displayName || t.name || '', logo: t.logos?.[0]?.href || clubLogoUrl(tid) };
+    } catch { return { id: tid, name: '', logo: clubLogoUrl(tid) }; }
+  };
+  const items = await Promise.all((data.items || []).map(async (x) => ({
+    date: new Date(x.date),
+    from: await teamOf(x.from?.$ref),
+    to: await teamOf(x.to?.$ref),
+    type: x.type || '',
+    amount: Number(x.amount) || 0,
+    display: x.displayAmount || '',
+  })));
+  return items.filter((x) => x.to?.name || x.from?.name).sort((a, b) => b.date - a.date);
+}
+
+// Transfermarkt keeps market values; we link to it (its data can't be copied onto this site).
+function transfermarktSearch(query) {
+  return `https://www.transfermarkt.com/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(query)}`;
+}
+function marketValueLinkHtml(query, label) {
+  return `<a class="tm-link" href="${esc(transfermarktSearch(query))}" target="_blank" rel="noopener">💶 ${esc(label)} ↗</a>`;
+}
+
 /* ---------------- Rendering ---------------- */
+
+function feeLabel(x) {
+  if (x.amount > 0 && x.display) return x.display;
+  if (/loan/i.test(x.type)) return tr('t.loan');
+  if (/free/i.test(x.type)) return tr('t.free');
+  if (/undisclosed/i.test(x.type) || !x.type) return tr('t.undisclosed');
+  return x.display || x.type;
+}
+
+function transfersHtml(a, transfers) {
+  const tm = `<div class="tm-row">${marketValueLinkHtml(a.displayName, tr('t.marketValue'))}</div>
+    <p class="mc-note">${tr('t.tmNote')}</p>`;
+  if (transfers === undefined) return `<section class="mc-card"><h3>${tr('t.title')}</h3><div class="skeleton"></div>${tm}</section>`;
+  const club = (t) => (t?.name ? `<span class="tr-club">${crestHtml({ name: t.name, logo: t.logo })}<span>${esc(t.name)}</span></span>` : '<span class="tr-club">—</span>');
+  const list = (transfers || []).map((x) => `<li>
+      <span class="tr-date">${esc(x.date.toLocaleDateString(uiLocale(), { month: 'short', year: 'numeric' }))}</span>
+      <span class="tr-move">${club(x.from)}<span class="tr-arrow">→</span>${club(x.to)}</span>
+      <span class="tr-fee">${esc(feeLabel(x))}</span>
+    </li>`).join('');
+  return `<section class="mc-card">
+    <h3>${tr('t.title')}</h3>
+    ${list ? `<ul class="transfers">${list}</ul>` : `<p class="mc-note" style="margin-top:0">${tr('t.none')}</p>`}
+    ${tm}
+  </section>`;
+}
 
 function toMetric(height, weight) {
   const h = String(height || '').match(/(\d+)'\s*(\d+)/);
@@ -216,14 +272,14 @@ function careerHtml(a, career) {
 function renderPlayer() {
   const a = pl.bio;
   if (!a) return;
-  plEl.innerHTML = plTop() + bioHtml(a) + seasonSummaryHtml(a) + careerHtml(a, pl.career);
+  plEl.innerHTML = plTop() + bioHtml(a) + seasonSummaryHtml(a) + transfersHtml(a, pl.transfers) + careerHtml(a, pl.career);
   ui.updated.textContent = tr('updated', { time: timeStr(new Date()) });
 }
 
 async function showPlayer(id, force = false) {
   const token = ++pl.token;
   if (id !== pl.id || force) {
-    pl.id = id; pl.bio = null; pl.career = null;
+    pl.id = id; pl.bio = null; pl.career = null; pl.transfers = undefined;
     plEl.innerHTML = plTop() + loadingHtml(5);
   } else if (pl.bio) {
     renderPlayer();
@@ -234,6 +290,10 @@ async function showPlayer(id, force = false) {
     if (token !== pl.token) return;
     pl.bio = bio.athlete;
     renderPlayer();
+    // Transfers load alongside the (slower) career stats and show as soon as they arrive.
+    loadTransfers(id)
+      .then((list) => { if (token === pl.token) { pl.transfers = list; renderPlayer(); } })
+      .catch(() => { if (token === pl.token) { pl.transfers = []; renderPlayer(); } });
     const career = await loadCareer(id);
     if (token !== pl.token) return;
     pl.career = career;
