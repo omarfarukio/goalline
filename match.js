@@ -283,7 +283,7 @@ function headerHtml(s, t, events) {
     ? `<div class="mc-pens">${esc(tr('pens', { h: t.home.shootout, a: t.away.shootout }))}</div>` : '';
   const side = (team) => `<div class="mc-team">
       ${crestHtml(team)}
-      <span class="mc-team-name">${esc(team.name)}</span>
+      <a class="mc-team-name t-link" href="${teamHref(team.id)}">${esc(team.name)}</a>
       ${favStarHtml(team)}
       <a class="tm-small" href="${esc(transfermarktSearch(team.name))}" target="_blank" rel="noopener">💶 ${esc(tr('t.squadValue'))} ↗</a>
       <ul class="mc-scorers">${scorers(team.id)}</ul>
@@ -408,7 +408,7 @@ function formHtml(s, t) {
     const rows = evs.map((e) => `<li>
         <span class="res ${RES_CLASS[e.gameResult] || ''}">${esc(tr(`res.${e.gameResult}`))}</span>
         <span class="f-date">${esc(new Date(e.gameDate).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' }))}</span>
-        <span class="f-opp">${e.atVs === '@' ? '@ ' : ''}${e.opponent?.logo ? `<img class="logo" src="${esc(e.opponent.logo)}" alt="" loading="lazy">` : ''}${esc(e.opponent?.displayName || '')}</span>
+        <span class="f-opp">${e.atVs === '@' ? '@ ' : ''}${e.opponent?.logo ? `<img class="logo" src="${esc(e.opponent.logo)}" alt="" loading="lazy">` : ''}${teamLinkHtml(String(e.opponent?.id ?? ''), e.opponent?.displayName || '')}</span>
         <span class="f-score">${esc(e.score || '')}</span>
       </li>`).join('');
     return `<div class="form-team">

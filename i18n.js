@@ -766,6 +766,43 @@ const RATING_STRINGS = {
 };
 for (const [code, s] of Object.entries(RATING_STRINGS)) Object.assign(STRINGS[code], s);
 
+// Team page.
+const TEAM_STRINGS = {
+  en: { 'tm.overview': 'Overview', 'tm.fixtures': 'Fixtures', 'tm.results': 'Results', 'tm.squad': 'Squad', 'tm.home': 'H', 'tm.away': 'A',
+    'tm.next': 'Next match', 'tm.fullTable': 'Full table', 'tm.topScorers': 'Top scorers', 'tm.appsShort': 'apps', 'tm.upcoming': 'Upcoming', 'tm.all': 'All',
+    'tm.noSquad': 'The squad isn’t available for this team.', 'tm.injured': 'Injured', 'tm.noFixtures': 'No upcoming fixtures.', 'tm.noResults': 'No results yet this season.',
+    'tm.squadNote': 'Appearances, goals and assists are for {league} this season.' },
+  es: { 'tm.overview': 'Resumen', 'tm.fixtures': 'Calendario', 'tm.results': 'Resultados', 'tm.squad': 'Plantilla', 'tm.home': 'L', 'tm.away': 'V',
+    'tm.next': 'Próximo partido', 'tm.fullTable': 'Clasificación completa', 'tm.topScorers': 'Goleadores', 'tm.appsShort': 'PJ', 'tm.upcoming': 'Próximos', 'tm.all': 'Todos',
+    'tm.noSquad': 'La plantilla no está disponible para este equipo.', 'tm.injured': 'Lesionado', 'tm.noFixtures': 'No hay próximos partidos.', 'tm.noResults': 'Aún no hay resultados esta temporada.',
+    'tm.squadNote': 'Partidos, goles y asistencias de {league} esta temporada.' },
+  pt: { 'tm.overview': 'Resumo', 'tm.fixtures': 'Próximos jogos', 'tm.results': 'Resultados', 'tm.squad': 'Elenco', 'tm.home': 'C', 'tm.away': 'F',
+    'tm.next': 'Próximo jogo', 'tm.fullTable': 'Classificação completa', 'tm.topScorers': 'Artilheiros', 'tm.appsShort': 'jogos', 'tm.upcoming': 'Próximos', 'tm.all': 'Todos',
+    'tm.noSquad': 'O elenco não está disponível para este time.', 'tm.injured': 'Lesionado', 'tm.noFixtures': 'Nenhum jogo marcado.', 'tm.noResults': 'Ainda não há resultados nesta temporada.',
+    'tm.squadNote': 'Jogos, gols e assistências pela {league} nesta temporada.' },
+  fr: { 'tm.overview': 'Résumé', 'tm.fixtures': 'Calendrier', 'tm.results': 'Résultats', 'tm.squad': 'Effectif', 'tm.home': 'D', 'tm.away': 'E',
+    'tm.next': 'Prochain match', 'tm.fullTable': 'Classement complet', 'tm.topScorers': 'Buteurs', 'tm.appsShort': 'MJ', 'tm.upcoming': 'À venir', 'tm.all': 'Tout',
+    'tm.noSquad': 'L’effectif n’est pas disponible pour cette équipe.', 'tm.injured': 'Blessé', 'tm.noFixtures': 'Aucun match à venir.', 'tm.noResults': 'Pas encore de résultats cette saison.',
+    'tm.squadNote': 'Matchs, buts et passes décisives en {league} cette saison.' },
+  de: { 'tm.overview': 'Übersicht', 'tm.fixtures': 'Spielplan', 'tm.results': 'Ergebnisse', 'tm.squad': 'Kader', 'tm.home': 'H', 'tm.away': 'A',
+    'tm.next': 'Nächstes Spiel', 'tm.fullTable': 'Ganze Tabelle', 'tm.topScorers': 'Torjäger', 'tm.appsShort': 'Sp.', 'tm.upcoming': 'Demnächst', 'tm.all': 'Alle',
+    'tm.noSquad': 'Für dieses Team ist kein Kader verfügbar.', 'tm.injured': 'Verletzt', 'tm.noFixtures': 'Keine anstehenden Spiele.', 'tm.noResults': 'Diese Saison noch keine Ergebnisse.',
+    'tm.squadNote': 'Einsätze, Tore und Vorlagen in der {league} diese Saison.' },
+  ar: { 'tm.overview': 'نظرة عامة', 'tm.fixtures': 'المباريات القادمة', 'tm.results': 'النتائج', 'tm.squad': 'التشكيلة', 'tm.home': 'أرضه', 'tm.away': 'خارج',
+    'tm.next': 'المباراة القادمة', 'tm.fullTable': 'الجدول كاملًا', 'tm.topScorers': 'الهدافون', 'tm.appsShort': 'مباراة', 'tm.upcoming': 'القادمة', 'tm.all': 'الكل',
+    'tm.noSquad': 'التشكيلة غير متاحة لهذا الفريق.', 'tm.injured': 'مصاب', 'tm.noFixtures': 'لا مباريات قادمة.', 'tm.noResults': 'لا نتائج بعد هذا الموسم.',
+    'tm.squadNote': 'المشاركات والأهداف والتمريرات الحاسمة في {league} هذا الموسم.' },
+  hi: { 'tm.overview': 'सारांश', 'tm.fixtures': 'आगामी मैच', 'tm.results': 'नतीजे', 'tm.squad': 'टीम', 'tm.home': 'घर', 'tm.away': 'बाहर',
+    'tm.next': 'अगला मैच', 'tm.fullTable': 'पूरी तालिका', 'tm.topScorers': 'शीर्ष स्कोरर', 'tm.appsShort': 'मैच', 'tm.upcoming': 'आगामी', 'tm.all': 'सभी',
+    'tm.noSquad': 'इस टीम का स्क्वॉड उपलब्ध नहीं है।', 'tm.injured': 'चोटिल', 'tm.noFixtures': 'कोई आगामी मैच नहीं।', 'tm.noResults': 'इस सीज़न अभी कोई नतीजा नहीं।',
+    'tm.squadNote': 'मैच, गोल और असिस्ट इस सीज़न {league} के हैं।' },
+  bn: { 'tm.overview': 'সারসংক্ষেপ', 'tm.fixtures': 'আসন্ন ম্যাচ', 'tm.results': 'ফলাফল', 'tm.squad': 'স্কোয়াড', 'tm.home': 'হোম', 'tm.away': 'অ্যাওয়ে',
+    'tm.next': 'পরের ম্যাচ', 'tm.fullTable': 'পুরো টেবিল', 'tm.topScorers': 'শীর্ষ গোলদাতা', 'tm.appsShort': 'ম্যাচ', 'tm.upcoming': 'আসন্ন', 'tm.all': 'সব',
+    'tm.noSquad': 'এই দলের স্কোয়াড পাওয়া যায়নি।', 'tm.injured': 'আহত', 'tm.noFixtures': 'কোনো আসন্ন ম্যাচ নেই।', 'tm.noResults': 'এই মৌসুমে এখনও কোনো ফলাফল নেই।',
+    'tm.squadNote': 'ম্যাচ, গোল ও অ্যাসিস্ট এই মৌসুমের {league}-এর।' },
+};
+for (const [code, s] of Object.entries(TEAM_STRINGS)) Object.assign(STRINGS[code], s);
+
 const I18N = (() => {
   const saved = localStorage.getItem('goalline.lang');
   const browser = (navigator.language || 'en').slice(0, 2).toLowerCase();

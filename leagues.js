@@ -215,7 +215,7 @@ function groupTableHtml(entries, zones, compact) {
     const gdCls = gd.startsWith('+') && gd !== '+0' ? 'pos' : gd.startsWith('-') ? 'neg' : '';
     return `<tr style="--zone:${color}">
       <td class="pos-cell">${esc(stat(e, 'rank'))}</td>
-      <td class="team-cell"><span class="team-inline">${favStarHtml({ id: e.team.id, name: e.team.displayName, logo: e.team.logos?.[0]?.href })}${teamLogo(e.team)}<span class="team-name">${esc(e.team.displayName)}</span></span></td>
+      <td class="team-cell"><span class="team-inline">${favStarHtml({ id: e.team.id, name: e.team.displayName, logo: e.team.logos?.[0]?.href })}${teamLogo(e.team)}${teamLinkHtml(e.team.id, e.team.displayName, 'team-name t-link')}</span></td>
       <td>${esc(stat(e, 'gamesPlayed'))}</td>
       <td>${esc(stat(e, 'wins'))}</td>
       <td>${esc(stat(e, 'ties'))}</td>
@@ -243,7 +243,7 @@ function playerCell(a) {
   return `<div class="player-row">
     <a href="${playerHref(a.id)}" class="player-face" tabindex="-1">${playerPhotoHtml(a.displayName, a.team?.displayName || '')}</a>
     <div class="player"><span class="player-name">${name}</span>
-    <span class="player-team">${teamLogo(a.team)}${esc(a.team?.displayName || '')}</span></div>
+    <span class="player-team">${teamLogo(a.team)}${teamLinkHtml(a.team?.id, a.team?.displayName || '')}</span></div>
   </div>`;
 }
 
@@ -380,7 +380,11 @@ async function showNews(mode, league, force = false) {
 
 function parseHash() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  let view = ['scores', 'leagues', 'transfers', 'match', 'player'].includes(parts[0]) ? parts[0] : 'scores';
+  let view = ['scores', 'leagues', 'transfers', 'match', 'player', 'team'].includes(parts[0]) ? parts[0] : 'scores';
+  if (view === 'team') {
+    if (!/^\d+$/.test(parts[1] || '')) view = 'scores';
+    else return { view, id: parts[1], tab: parts[2] || 'overview' };
+  }
   if (view === 'player') {
     if (!/^\d+$/.test(parts[1] || '')) view = 'scores';
     else return { view, id: parts[1] };
@@ -408,14 +412,15 @@ function route(force = false) {
   const prevMatch = views.matchId;
   if (prev) views.navigated = true; // the Match centre "Back" button can use history
   views.current = r.view;
-  views.matchId = (r.view === 'match' || r.view === 'player') ? r.id : null;
+  views.matchId = (r.view === 'match' || r.view === 'player' || r.view === 'team') ? r.id : null;
 
   ui.viewScores.hidden = r.view !== 'scores';
   ui.viewLeagues.hidden = r.view !== 'leagues';
   ui.viewTransfers.hidden = r.view !== 'transfers';
   document.getElementById('view-match').hidden = r.view !== 'match';
   document.getElementById('view-player').hidden = r.view !== 'player';
-  const navView = r.view === 'match' ? 'scores' : r.view === 'player' ? '' : r.view;
+  document.getElementById('view-team').hidden = r.view !== 'team';
+  const navView = r.view === 'match' ? 'scores' : (r.view === 'player' || r.view === 'team') ? '' : r.view;
   document.querySelectorAll('.mainnav a, .bottomnav a').forEach((a) => a.classList.toggle('active', a.dataset.view === navView));
   if (prev === 'match' && r.view !== 'match') window.GoalLineMatch.hide();
   // Keep the Leagues nav link pointing at the league the user last looked at.
@@ -428,9 +433,10 @@ function route(force = false) {
     if (r.view === 'leagues') showLeague(r.slug, r.tab, force);
     else if (r.view === 'match') window.GoalLineMatch.show(r.id, r.tab, force);
     else if (r.view === 'player') window.GoalLinePlayer.show(r.id, force);
+    else if (r.view === 'team') window.GoalLineTeam.show(r.id, r.tab, force);
     else showNews(r.mode, r.league, force);
   }
-  if ((prev && prev !== r.view) || ((r.view === 'match' || r.view === 'player') && prevMatch !== r.id)) window.scrollTo({ top: 0 });
+  if ((prev && prev !== r.view) || ((r.view === 'match' || r.view === 'player' || r.view === 'team') && prevMatch !== r.id)) window.scrollTo({ top: 0 });
 }
 
 document.addEventListener('click', (e) => {

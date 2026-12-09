@@ -468,7 +468,7 @@ function myTeamsBarHtml() {
   if (!favs.length) return '';
   return `<div class="my-teams-bar">
     <div class="my-chips">${favs.map((t) =>
-      `<span class="my-chip">${crestHtml(t)}<span class="team-name">${esc(t.name)}</span>${favStarHtml(t)}</span>`).join('')}</div>
+      `<span class="my-chip">${crestHtml(t)}${teamLinkHtml(t.id, t.name, 'team-name t-link')}${favStarHtml(t)}</span>`).join('')}</div>
     ${notifyBtnHtml()}
   </div>`;
 }
@@ -499,7 +499,7 @@ function renderSidebar() {
   const mineToday = state.matches.filter(hasFav).length;
   const mySection = favs.length ? `<div class="side-title side-title-row"><span>★ ${tr('fav.title')}</span>
       <button class="side-link" data-mine="1">${tr('nMatches', { n: mineToday })}</button></div>
-    ${favs.map((t) => `<div class="side-item fav-row">${crestHtml(t)}<span class="side-name">${esc(t.name)}</span>${favStarHtml(t)}</div>`).join('')}
+    ${favs.map((t) => `<div class="side-item fav-row">${crestHtml(t)}<a class="side-name t-link" href="${teamHref(t.id)}">${esc(t.name)}</a>${favStarHtml(t)}</div>`).join('')}
     <div class="side-notify">${notifyBtnHtml()}</div>` : '';
   sb.innerHTML = `${mySection}<div class="side-title">${tr('side.comps')} ·${state.date.toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' })}</div>
     ${item('all', tr('side.all'), state.matches.length, totalLive)}

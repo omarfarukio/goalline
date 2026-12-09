@@ -127,7 +127,7 @@ function transfersHtml(a, transfers) {
   const tm = `<div class="tm-row">${marketValueLinkHtml(a.displayName, tr('t.marketValue'))}</div>
     <p class="mc-note">${tr('t.tmNote')}</p>`;
   if (transfers === undefined) return `<section class="mc-card"><h3>${tr('t.title')}</h3><div class="skeleton"></div>${tm}</section>`;
-  const club = (t) => (t?.name ? `<span class="tr-club">${crestHtml({ name: t.name, logo: t.logo })}<span>${esc(t.name)}</span></span>` : '<span class="tr-club">—</span>');
+  const club = (t) => (t?.name ? `<span class="tr-club">${crestHtml({ name: t.name, logo: t.logo })}${teamLinkHtml(t.id, t.name)}</span>` : '<span class="tr-club">—</span>');
   const list = (transfers || []).map((x) => `<li>
       <span class="tr-date">${esc(x.date.toLocaleDateString(uiLocale(), { month: 'short', year: 'numeric' }))}</span>
       <span class="tr-move">${club(x.from)}<span class="tr-arrow">→</span>${club(x.to)}</span>
@@ -173,7 +173,7 @@ function bioHtml(a) {
     </div>
     <div class="pl-main">
       <h1>${esc(a.displayName || '')}</h1>
-      ${team ? `<div class="pl-team">${crestHtml({ name: team.displayName, logo: team.logos?.[0]?.href || clubLogoUrl(team.id) })}<span>${esc(team.displayName)}</span>${favStarHtml({ id: team.id, name: team.displayName, logo: team.logos?.[0]?.href || '' })}</div>` : ''}
+      ${team ? `<div class="pl-team">${crestHtml({ name: team.displayName, logo: team.logos?.[0]?.href || clubLogoUrl(team.id) })}${teamLinkHtml(team.id, team.displayName)}${favStarHtml({ id: team.id, name: team.displayName, logo: team.logos?.[0]?.href || '' })}</div>` : ''}
       <dl class="pl-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     </div>
   </div>`;
@@ -231,7 +231,7 @@ function careerHtml(a, career) {
   };
   const pathRow = (t) => `<li>
       ${crestHtml({ name: t.name, logo: t.national && a.flag?.href ? a.flag.href : clubLogoUrl(t.id) })}
-      <span class="path-name"><b>${esc(t.name)}</b><small>${esc(yearsLabel(t))}</small></span>
+      <span class="path-name"><b>${teamLinkHtml(t.id, t.name)}</b><small>${esc(yearsLabel(t))}</small></span>
       <span class="path-num"><b>${sum(t.rows, 'starts')}</b><small title="${tr('p.starts')}">${tr('p.startsShort')}</small></span>
       <span class="path-num"><b>${sum(t.rows, 'goals')}</b><small>${tr('h.g')}</small></span>
       <span class="path-num"><b>${sum(t.rows, 'assists')}</b><small>${tr('h.a')}</small></span>

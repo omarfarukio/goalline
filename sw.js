@@ -2,9 +2,9 @@
  * - App files and ESPN data: network first, fall back to the last saved copy when offline.
  * - Team/league logos and photos: saved copy first (they rarely change). */
 
-const VERSION = 'goalline-v11';
+const VERSION = 'goalline-v12';
 const SHELL = [
-  './', './index.html', './styles.css', './i18n.js', './favs.js', './photo.js', './app.js', './match.js', './player.js', './leagues.js', './pwa.js',
+  './', './index.html', './styles.css', './i18n.js', './favs.js', './photo.js', './app.js', './match.js', './player.js', './team.js', './leagues.js', './pwa.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png',
 ];
 
