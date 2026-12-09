@@ -5,7 +5,7 @@
  * last-5 form and pre-match odds. Before lineups are announced we show each team's
  * starting XI from its previous match, clearly labelled as the expected lineup. */
 
-const MC_TABS = ['overview', 'lineups', 'stats', 'commentary'];
+const MC_TABS = ['overview', 'lineups', 'ratings', 'stats', 'commentary'];
 const mc = { id: null, tab: 'overview', data: null, expected: {}, timer: null, token: 0 };
 const mcEl = document.getElementById('matchView');
 
@@ -144,6 +144,122 @@ async function expectedLineup(s, teamId) {
   const r = rosterOf(prev, teamId);
   if (r.players.filter((p) => p.starter).length < 11) return null;
   return { ...r, from: { opponent: last.opponent?.displayName || '', date: new Date(last.gameDate) } };
+}
+
+/* ---------------- Player match ratings ----------------
+ * ESPN has no official ratings, so after full time GoalLine works one out from each
+ * player's match stats. Everyone starts at 6.5; goals, assists, shots on target, saves,
+ * clean sheets, fouls won and the result add; cards, own goals, fouls and goals conceded
+ * (for keepers and defenders) subtract. Players with under 10 minutes aren't rated. */
+
+function posGroup(pos) {
+  const d = posDepth(pos);
+  if (d === 0) return 'gk';
+  if (d <= 1.5) return 'def';
+  if (d >= 4) return 'fwd';
+  return 'mid';
+}
+const minuteOf = (txt) => {
+  const m = String(txt || '').match(/(\d+)'?(?:\s*\+\s*(\d+))?/);
+  return m ? Number(m[1]) + (Number(m[2]) || 0) : null;
+};
+
+function matchRatings(s, t, events) {
+  if (t.state !== 'post') return null;
+  const full = /AET|PEN/i.test(t.detail) || /EXTRA|PEN|AET/i.test(t.statusName) ? 120 : 90;
+  const offAt = new Map(); const onAt = new Map();
+  for (const e of events) {
+    const min = minuteOf(e.minute);
+    if (min == null) continue;
+    if (e.sub) { onAt.set(e.players[0]?.id, min); offAt.set(e.players[1]?.id, min); }
+    if (e.red) offAt.set(e.players[0]?.id, Math.min(offAt.get(e.players[0]?.id) ?? 999, min));
+  }
+  const homeGoals = Number(t.home.score) || 0;
+  const awayGoals = Number(t.away.score) || 0;
+  const out = new Map();
+  for (const r of s.rosters || []) {
+    const teamId = String(r.team?.id ?? '');
+    const isHome = teamId === t.home.id;
+    const result = homeGoals === awayGoals ? 0 : (homeGoals > awayGoals) === isHome ? 1 : -1;
+    const byId = new Map((r.roster || []).map((p) => [String(p.athlete?.id ?? ''), p]));
+    for (const p of r.roster || []) {
+      const id = String(p.athlete?.id ?? '');
+      const st = Object.fromEntries((p.stats || []).map((x) => [x.name, Number(x.value) || 0]));
+      if (!st.appearances && !p.starter) continue;
+      const start = p.starter ? 0 : (onAt.get(id) ?? null);
+      if (start == null) continue;
+      const end = Math.min(offAt.get(id) ?? full, full);
+      const minutes = Math.max(0, end - start);
+      // Substitutes are listed as "SUB": use the position of the player they replaced.
+      let pos = p.position?.abbreviation || '';
+      if (pos === 'SUB' && p.subbedInFor?.athlete?.id) pos = byId.get(String(p.subbedInFor.athlete.id))?.position?.abbreviation || pos;
+      const group = pos === 'SUB' ? 'mid' : posGroup(pos);
+      const goals = st.totalGoals || 0;
+      let x = 6.5;
+      x += goals * (group === 'def' || group === 'gk' ? 1.3 : 1.1);
+      x += (st.goalAssists || 0) * 0.8;
+      x += Math.max(0, (st.shotsOnTarget || 0) - goals) * 0.15;
+      x += (st.foulsSuffered || 0) * 0.05 - (st.foulsCommitted || 0) * 0.06;
+      x -= (st.yellowCards || 0) * 0.4 + (st.redCards || 0) * 1.5 + (st.ownGoals || 0) * 1.0;
+      const conceded = st.goalsConceded || 0;
+      if (group === 'gk') x += (st.saves || 0) * 0.25 - conceded * 0.3;
+      if (group === 'def') x -= conceded * 0.2;
+      if (group === 'mid') x -= conceded * 0.05;
+      if (conceded === 0 && minutes >= 60) x += { gk: 0.8, def: 0.5, mid: 0.2, fwd: 0 }[group];
+      x += result * 0.3 * Math.min(1, minutes / 90);
+      const rating = minutes >= 10 ? Math.round(Math.min(10, Math.max(3, x)) * 10) / 10 : null;
+      out.set(id, {
+        id, rating, minutes, teamId, group,
+        name: p.athlete?.displayName || '', short: p.athlete?.lastName || p.athlete?.displayName || '',
+        goals, assists: st.goalAssists || 0, saves: st.saves || 0, yellow: st.yellowCards || 0, red: st.redCards || 0,
+      });
+    }
+  }
+  return out;
+}
+
+const ratingClass = (r) => (r == null ? 'none' : r >= 8 ? 'r-top' : r >= 7 ? 'r-good' : r >= 6 ? 'r-ok' : 'r-low');
+function ratingBadge(r, cls = '') {
+  return r == null ? '' : `<span class="mrate ${ratingClass(r)} ${cls}">${r.toFixed(1)}</span>`;
+}
+
+function potmHtml(ratings, t) {
+  if (!ratings) return '';
+  const best = [...ratings.values()].filter((x) => x.rating != null).sort((a, b) => b.rating - a.rating || b.goals - a.goals)[0];
+  if (!best) return '';
+  const team = best.teamId === t.home.id ? t.home : t.away;
+  const bits = [
+    best.goals && `⚽ ${best.goals}`, best.assists && `🅰️ ${best.assists}`, best.saves && `🧤 ${best.saves}`,
+  ].filter(Boolean).join(' · ');
+  return `<section class="mc-card potm">
+    <a class="potm-body" href="${playerHref(best.id)}">
+      ${playerPhotoHtml(best.name, team.name, 'potm-photo')}
+      <span class="potm-text">
+        <small>🏆 ${tr('r.potm')}</small>
+        <b>${esc(best.name)}</b>
+        <span class="potm-team">${crestHtml(team)}${esc(team.name)}${bits ? ` · ${bits}` : ''}</span>
+      </span>
+      ${ratingBadge(best.rating, 'big')}
+    </a>
+  </section>`;
+}
+
+function ratingsTabHtml(ratings, t) {
+  if (!ratings) return `<div class="empty"><span class="big">⭐</span>${tr('r.after')}</div>`;
+  const col = (team) => {
+    const list = [...ratings.values()].filter((x) => x.teamId === team.id)
+      .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+    return `<div class="rate-col">
+      <div class="bench-head">${crestHtml(team)}<b>${esc(team.name)}</b></div>
+      <ul class="rate-list">${list.map((x) => `<li>
+          <a href="${playerHref(x.id)}" class="rate-player">${playerPhotoHtml(x.name, team.name, 'b-photo')}<span>${esc(x.name)}</span></a>
+          <span class="rate-bits">${x.goals ? `⚽${x.goals > 1 ? x.goals : ''}` : ''}${x.assists ? ` 🅰️${x.assists > 1 ? x.assists : ''}` : ''}${x.red ? ' 🟥' : x.yellow ? ' 🟨' : ''} <small>${x.minutes}'</small></span>
+          ${x.rating == null ? '<span class="mrate none">–</span>' : ratingBadge(x.rating)}
+        </li>`).join('')}</ul>
+    </div>`;
+  };
+  return `<section class="mc-card"><div class="bench-grid">${col(t.home)}${col(t.away)}</div>
+    <p class="mc-note">${tr('r.note')}</p></section>`;
 }
 
 /* ---------------- Rendering ---------------- */
@@ -351,7 +467,7 @@ function contrastText(hex) {
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#0b1014' : '#fff';
 }
 
-function pitchHtml(home, away, events, t) {
+function pitchHtml(home, away, events, t, ratings = null) {
   const marks = new Map();
   for (const e of events) {
     const add = (id, m) => { if (!id) return; marks.set(id, [...(marks.get(id) || []), m]); };
@@ -382,7 +498,7 @@ function pitchHtml(home, away, events, t) {
         if (!isHome) x = 100 - x; // the away team faces the other way
         return `<a class="pp" href="${playerHref(p.id)}" style="left:${x}%;top:${y}%">
           <span class="pp-face">${playerPhotoHtml(p.name, teamName, 'pp-photo')}<span class="pp-num" style="background:${bg};color:${fg}">${esc(p.jersey)}</span></span>
-          <span class="pp-marks">${markHtml(p.id)}</span>
+          <span class="pp-marks">${markHtml(p.id)}</span>${ratingBadge(ratings?.get(p.id)?.rating, 'on-pitch')}
           <span class="pp-name">${esc(p.short)}</span>
         </a>`;
       }).join('');
@@ -394,7 +510,7 @@ function pitchHtml(home, away, events, t) {
   </div>`;
 }
 
-function benchHtml(team, lineup, events) {
+function benchHtml(team, lineup, events, ratings = null) {
   if (!lineup) return '';
   const subMinute = new Map(events.filter((e) => e.sub).map((e) => [e.players[0]?.id, e.minute]));
   const bench = lineup.players.filter((p) => !p.starter).sort((a, b) => b.subIn - a.subIn);
@@ -405,11 +521,12 @@ function benchHtml(team, lineup, events) {
         <span class="jersey">${esc(p.jersey)}</span>
         <span class="b-name">${playerPhotoHtml(p.name, team.name, 'b-photo')}${playerLinkHtml(p.id, p.name)}</span>
         ${p.subIn ? `<span class="b-sub">↑ ${esc(subMinute.get(p.id) || '')} ${esc(tr('mc.subFor', { player: p.subFor }))}</span>` : `<span class="b-pos">${esc(p.pos === 'SUB' ? '' : p.pos)}</span>`}
+        ${p.subIn ? ratingBadge(ratings?.get(p.id)?.rating, 'on-bench') : ''}
       </li>`).join('')}</ul>
   </div>`;
 }
 
-function lineupsHtml(s, t, events) {
+function lineupsHtml(s, t, events, ratings = null) {
   let home = rosterOf(s, t.home.id);
   let away = rosterOf(s, t.away.id);
   const confirmed = home.players.some((p) => p.starter) && away.players.some((p) => p.starter);
@@ -429,11 +546,11 @@ function lineupsHtml(s, t, events) {
       ${confirmed ? `<h3>${tr('mc.confirmed')}</h3>` : ''}
       <div class="pitch-wrap">
         <div class="pitch-top">${label(t.away, away)}</div>
-        ${pitchHtml(home, away, confirmed ? events : [], t)}
+        ${pitchHtml(home, away, confirmed ? events : [], t, confirmed ? ratings : null)}
         <div class="pitch-bottom">${label(t.home, home)}</div>
       </div>
     </section>
-    ${confirmed ? `<section class="mc-card"><h3>${tr('mc.subs')}</h3><div class="bench-grid">${benchHtml(t.home, home, events)}${benchHtml(t.away, away, events)}</div></section>` : ''}`;
+    ${confirmed ? `<section class="mc-card"><h3>${tr('mc.subs')}</h3><div class="bench-grid">${benchHtml(t.home, home, events, ratings)}${benchHtml(t.away, away, events, ratings)}</div></section>` : ''}`;
 }
 
 const MC_STATS = [
@@ -484,13 +601,16 @@ function renderMatch() {
   if (!s) return;
   const t = mcTeams(s);
   const events = keyEventsOf(s);
+  const ratings = matchRatings(s, t, events); // null until full time
   const tabs = MC_TABS.map((id) => `<a class="tab${id === mc.tab ? ' active' : ''}" href="#/match/${esc(mc.id)}/${id}">${tr(`mc.${id}`)}</a>`).join('');
   let body = '';
   if (mc.tab === 'overview') {
-    body = winProbHtml(winProbability(s, t), t) + watchHtml(s, t) + timelineHtml(events, t)
+    body = potmHtml(ratings, t) + winProbHtml(winProbability(s, t), t) + watchHtml(s, t) + timelineHtml(events, t)
       + videosHtml(s, t) + formHtml(s, t) + infoHtml(s, t);
   } else if (mc.tab === 'lineups') {
-    body = lineupsHtml(s, t, events);
+    body = lineupsHtml(s, t, events, ratings);
+  } else if (mc.tab === 'ratings') {
+    body = ratingsTabHtml(ratings, t);
   } else if (mc.tab === 'stats') {
     body = statsHtml(s, t);
   } else {

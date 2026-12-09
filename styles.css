@@ -856,3 +856,42 @@ a.pp:hover .pp-face { transform: scale(1.1); }
   .tr-fee { grid-column: 2; grid-row: 1; }
   .tr-move { grid-column: 1 / -1; }
 }
+
+/* ---------- Player match ratings ---------- */
+.mrate {
+  display: inline-grid; place-items: center; min-width: 34px; height: 22px; padding: 0 6px; border-radius: 6px;
+  font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; flex: none;
+}
+.mrate.r-top { background: #2563eb; }
+.mrate.r-good { background: #16a34a; }
+.mrate.r-ok { background: #ca8a04; }
+.mrate.r-low { background: #dc2626; }
+.mrate.none { background: #334155; color: var(--muted); }
+.mrate.big { min-width: 52px; height: 36px; font-size: 18px; border-radius: 10px; }
+.mrate.on-pitch {
+  position: absolute; top: -8px; left: 50%; transform: translateX(-38px);
+  min-width: 28px; height: 16px; font-size: 10px; padding: 0 4px; border-radius: 5px; box-shadow: 0 1px 3px rgba(0, 0, 0, .5);
+}
+.mrate.on-bench { grid-column: 2; justify-self: start; height: 18px; font-size: 11px; }
+
+.potm { padding: 0; overflow: hidden; border-color: rgba(250, 204, 21, .35); }
+.potm-body {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px; color: var(--text); text-decoration: none;
+  background: linear-gradient(90deg, rgba(250, 204, 21, .10), transparent 70%);
+}
+[dir="rtl"] .potm-body { background: linear-gradient(-90deg, rgba(250, 204, 21, .10), transparent 70%); }
+.potm-photo { --s: 56px; border: 2px solid rgba(250, 204, 21, .6); }
+.potm-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.potm-text small { color: #fde047; font-size: 12px; font-weight: 700; }
+.potm-text b { font-size: 17px; }
+.potm-team { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+.potm-team .logo, .potm-team .logo-fallback { width: 16px; height: 16px; }
+
+.rate-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rate-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid var(--line); font-size: 13px; }
+.rate-list li:first-child { border-top: 0; }
+.rate-player { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); text-decoration: none; }
+.rate-player span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rate-player:hover span { color: var(--accent); }
+.rate-bits { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.rate-bits small { font-size: 11px; }

@@ -745,6 +745,27 @@ const TRANSFER_STRINGS = {
 };
 for (const [code, s] of Object.entries(TRANSFER_STRINGS)) Object.assign(STRINGS[code], s);
 
+// Player match ratings.
+const RATING_STRINGS = {
+  en: { 'mc.ratings': 'Ratings', 'r.potm': 'Player of the match', 'r.after': 'Player ratings appear after full time.',
+    'r.note': 'GoalLine ratings out of 10, worked out from each player’s match stats: goals, assists, shots, saves, clean sheets, cards and more. They’re not official. Players with under 10 minutes aren’t rated.' },
+  es: { 'mc.ratings': 'Notas', 'r.potm': 'Jugador del partido', 'r.after': 'Las notas de los jugadores aparecen al final del partido.',
+    'r.note': 'Notas GoalLine sobre 10, calculadas con las estadísticas de cada jugador: goles, asistencias, tiros, paradas, porterías a cero, tarjetas y más. No son oficiales. Los jugadores con menos de 10 minutos no tienen nota.' },
+  pt: { 'mc.ratings': 'Notas', 'r.potm': 'Craque do jogo', 'r.after': 'As notas dos jogadores aparecem ao fim do jogo.',
+    'r.note': 'Notas GoalLine de 0 a 10, calculadas com as estatísticas de cada jogador: gols, assistências, finalizações, defesas, jogos sem sofrer gols, cartões e mais. Não são oficiais. Quem jogou menos de 10 minutos não recebe nota.' },
+  fr: { 'mc.ratings': 'Notes', 'r.potm': 'Homme du match', 'r.after': 'Les notes des joueurs apparaissent après le coup de sifflet final.',
+    'r.note': 'Notes GoalLine sur 10, calculées à partir des stats de chaque joueur : buts, passes décisives, tirs, arrêts, clean sheets, cartons, etc. Elles ne sont pas officielles. Les joueurs ayant joué moins de 10 minutes ne sont pas notés.' },
+  de: { 'mc.ratings': 'Noten', 'r.potm': 'Spieler des Spiels', 'r.after': 'Die Spielernoten erscheinen nach Abpfiff.',
+    'r.note': 'GoalLine-Bewertungen von 0 bis 10, berechnet aus den Spielstatistiken: Tore, Vorlagen, Schüsse, Paraden, Weiße Westen, Karten und mehr. Nicht offiziell. Spieler mit weniger als 10 Minuten werden nicht bewertet.' },
+  ar: { 'mc.ratings': 'التقييمات', 'r.potm': 'رجل المباراة', 'r.after': 'تظهر تقييمات اللاعبين بعد نهاية المباراة.',
+    'r.note': 'تقييمات GoalLine من 10، محسوبة من إحصاءات كل لاعب في المباراة: الأهداف، التمريرات الحاسمة، التسديدات، التصديات، الشباك النظيفة، البطاقات وغيرها. ليست رسمية. لا يُقيَّم من لعب أقل من 10 دقائق.' },
+  hi: { 'mc.ratings': 'रेटिंग', 'r.potm': 'प्लेयर ऑफ़ द मैच', 'r.after': 'खिलाड़ियों की रेटिंग मैच ख़त्म होने के बाद दिखेगी।',
+    'r.note': 'GoalLine रेटिंग 10 में से, हर खिलाड़ी के मैच आँकड़ों से निकाली गई: गोल, असिस्ट, शॉट, सेव, क्लीन शीट, कार्ड आदि। यह आधिकारिक नहीं है। 10 मिनट से कम खेलने वालों को रेटिंग नहीं मिलती।' },
+  bn: { 'mc.ratings': 'রেটিং', 'r.potm': 'ম্যাচ সেরা', 'r.after': 'খেলা শেষ হলে খেলোয়াড়দের রেটিং দেখা যাবে।',
+    'r.note': 'GoalLine রেটিং 10-এর মধ্যে, প্রতিটি খেলোয়াড়ের ম্যাচের পরিসংখ্যান থেকে হিসাব করা: গোল, অ্যাসিস্ট, শট, সেভ, ক্লিন শিট, কার্ড ইত্যাদি। এটি অফিসিয়াল নয়। 10 মিনিটের কম খেলা খেলোয়াড়দের রেটিং দেওয়া হয় না।' },
+};
+for (const [code, s] of Object.entries(RATING_STRINGS)) Object.assign(STRINGS[code], s);
+
 const I18N = (() => {
   const saved = localStorage.getItem('goalline.lang');
   const browser = (navigator.language || 'en').slice(0, 2).toLowerCase();
