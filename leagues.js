@@ -239,8 +239,11 @@ function athleteStat(a, name) {
 function playerCell(a) {
   // Opens GoalLine's own player profile (career, stats) instead of ESPN.
   const name = playerLinkHtml(a.id, a.displayName, '');
-  return `<div class="player"><span class="player-name">${name}</span>
-    <span class="player-team">${teamLogo(a.team)}${esc(a.team?.displayName || '')}</span></div>`;
+  return `<div class="player-row">
+    <a href="${playerHref(a.id)}" class="player-face" tabindex="-1">${playerPhotoHtml(a.displayName, a.team?.displayName || '')}</a>
+    <div class="player"><span class="player-name">${name}</span>
+    <span class="player-team">${teamLogo(a.team)}${esc(a.team?.displayName || '')}</span></div>
+  </div>`;
 }
 
 function leadersHtml(data, kind) {

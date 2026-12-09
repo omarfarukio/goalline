@@ -350,7 +350,7 @@ function contrastText(hex) {
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#0b1014' : '#fff';
 }
 
-function pitchHtml(home, away, events) {
+function pitchHtml(home, away, events, t) {
   const marks = new Map();
   for (const e of events) {
     const add = (id, m) => { if (!id) return; marks.set(id, [...(marks.get(id) || []), m]); };
@@ -366,6 +366,7 @@ function pitchHtml(home, away, events) {
         : '<i class="pm off">↓</i>')).join('');
 
   const place = (lineup, isHome) => {
+    const teamName = isHome ? t.home.name : t.away.name;
     if (!lineup) return '';
     const rows = lineupRows(lineup.players.filter((p) => p.starter), lineup.formation);
     const bg = /^[0-9a-f]{6}$/i.test(lineup.color) ? `#${lineup.color}` : (isHome ? '#22c55e' : '#e2e8f0');
@@ -379,7 +380,7 @@ function pitchHtml(home, away, events) {
         let x = ((ci + 1) / (row.length + 1)) * 100;
         if (!isHome) x = 100 - x; // the away team faces the other way
         return `<a class="pp" href="${playerHref(p.id)}" style="left:${x}%;top:${y}%">
-          <span class="pp-dot" style="background:${bg};color:${fg}">${esc(p.jersey)}</span>
+          <span class="pp-face">${playerPhotoHtml(p.name, teamName, 'pp-photo')}<span class="pp-num" style="background:${bg};color:${fg}">${esc(p.jersey)}</span></span>
           <span class="pp-marks">${markHtml(p.id)}</span>
           <span class="pp-name">${esc(p.short)}</span>
         </a>`;
@@ -401,7 +402,7 @@ function benchHtml(team, lineup, events) {
     <div class="bench-head">${crestHtml(team)}<b>${esc(team.name)}</b>${lineup.formation ? `<span class="formation">${esc(lineup.formation)}</span>` : ''}</div>
     <ul>${bench.map((p) => `<li class="${p.subIn ? 'came-on' : ''}">
         <span class="jersey">${esc(p.jersey)}</span>
-        <span class="b-name">${playerLinkHtml(p.id, p.name)}</span>
+        <span class="b-name">${playerPhotoHtml(p.name, team.name, 'b-photo')}${playerLinkHtml(p.id, p.name)}</span>
         ${p.subIn ? `<span class="b-sub">↑ ${esc(subMinute.get(p.id) || '')} ${esc(tr('mc.subFor', { player: p.subFor }))}</span>` : `<span class="b-pos">${esc(p.pos === 'SUB' ? '' : p.pos)}</span>`}
       </li>`).join('')}</ul>
   </div>`;
@@ -427,7 +428,7 @@ function lineupsHtml(s, t, events) {
       ${confirmed ? `<h3>${tr('mc.confirmed')}</h3>` : ''}
       <div class="pitch-wrap">
         <div class="pitch-top">${label(t.away, away)}</div>
-        ${pitchHtml(home, away, confirmed ? events : [])}
+        ${pitchHtml(home, away, confirmed ? events : [], t)}
         <div class="pitch-bottom">${label(t.home, home)}</div>
       </div>
     </section>

@@ -712,6 +712,10 @@ const PLAYER_STRINGS = {
 };
 for (const [code, s] of Object.entries(PLAYER_STRINGS)) Object.assign(STRINGS[code], s);
 
+// Photo credit (Wikimedia licences require attribution).
+const PHOTO_CREDIT = { en: 'Photo: Wikimedia Commons', es: 'Foto: Wikimedia Commons', pt: 'Foto: Wikimedia Commons', fr: 'Photo : Wikimedia Commons', de: 'Foto: Wikimedia Commons', ar: 'الصورة: ويكيميديا كومنز', hi: 'फ़ोटो: विकिमीडिया कॉमन्स', bn: 'ছবি: উইকিমিডিয়া কমন্স' };
+for (const [code, s] of Object.entries(PHOTO_CREDIT)) STRINGS[code]['photo.credit'] = s;
+
 const I18N = (() => {
   const saved = localStorage.getItem('goalline.lang');
   const browser = (navigator.language || 'en').slice(0, 2).toLowerCase();

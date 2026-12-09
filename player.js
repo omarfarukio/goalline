@@ -8,7 +8,6 @@
 const pl = { id: null, token: 0, bio: null, career: null };
 const plEl = document.getElementById('playerView');
 const ATHLETE_API = 'https://site.web.api.espn.com/apis/common/v3/sports/soccer/athletes';
-const headshotUrl = (id) => `https://a.espncdn.com/i/headshots/soccer/players/full/${encodeURIComponent(id)}.png`;
 const clubLogoUrl = (id) => `https://a.espncdn.com/i/teamlogos/soccer/500/${encodeURIComponent(id)}.png`;
 
 // Link to a player's profile. Used by tables, lineups, events and scorers.
@@ -112,8 +111,9 @@ function bioHtml(a) {
   const team = a.team;
   return `<div class="pl-header">
     <div class="pl-photo">
-      <img src="${esc(headshotUrl(a.id))}" alt="" data-initials="${esc(initials(a.displayName))}" class="logo pl-img">
+      ${playerPhotoHtml(a.displayName, a.team?.displayName || '', 'pl-img')}
       ${a.flag?.href ? `<img class="pl-flag" src="${esc(a.flag.href)}" alt="">` : ''}
+      <span class="photo-credit-slot" data-credit-name="${esc(a.displayName)}">${photoCreditHtml(a.displayName)}</span>
     </div>
     <div class="pl-main">
       <h1>${esc(a.displayName || '')}</h1>

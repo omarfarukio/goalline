@@ -785,3 +785,42 @@ a.pp:hover .pp-name { color: #bbf7d0; }
   .season-table .ss-season { width: 52px; font-size: 12px; }
 }
 .season-table .ss-team { text-align: start; width: 100%; }
+
+/* ---------- Player photos ---------- */
+.pphoto {
+  --s: 36px;
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  width: var(--s); height: var(--s); border-radius: 50%; overflow: hidden;
+  background: linear-gradient(160deg, #263340, #1a232c); color: var(--muted);
+  font-weight: 700; font-size: calc(var(--s) * .34); letter-spacing: .02em;
+}
+.pphoto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.pphoto.has-img .pphoto-init { visibility: hidden; }
+
+.player-row { display: flex; align-items: center; gap: 10px; min-width: 0; text-align: start; }
+.player-face { display: inline-flex; flex: none; border-radius: 50%; }
+.player-face:hover .pphoto { box-shadow: 0 0 0 2px var(--accent); }
+
+.pl-photo .pl-img { --s: 112px; border: 3px solid var(--line); }
+.photo-credit-slot { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); white-space: nowrap; }
+.photo-credit { color: var(--muted); font-size: 10px; text-decoration: none; opacity: .8; }
+.photo-credit:hover { color: var(--accent); }
+
+.pp-face { position: relative; display: inline-block; transition: transform .15s; }
+.pp-face .pp-photo { --s: 38px; border: 2px solid rgba(255, 255, 255, .9); box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+.pp-num {
+  position: absolute; right: -6px; bottom: -3px; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px;
+  display: grid; place-items: center; font-size: 10px; font-weight: 800; border: 1.5px solid rgba(255, 255, 255, .9);
+}
+a.pp:hover .pp-face { transform: scale(1.1); }
+.b-name { display: flex; align-items: center; gap: 8px; }
+.b-name .b-photo { --s: 24px; }
+
+@media (max-width: 640px) {
+  .pp-face .pp-photo { --s: 32px; }
+  .pp-num { min-width: 16px; height: 16px; font-size: 9px; }
+  .pl-photo .pl-img { --s: 96px; }
+  .player-row .pphoto { --s: 32px; }
+}
+.league-picker { grid-template-columns: minmax(0, 1fr); } .picker-group { min-width: 0; }
+@media (max-width: 640px) { .pl-photo { margin-bottom: 14px; } }
