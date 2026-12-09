@@ -122,6 +122,7 @@ function normalize(ev) {
       og: !!d.ownGoal,
       shootout: !!d.shootout,
       player: d.athletesInvolved?.[0]?.displayName || '',
+      playerId: String(d.athletesInvolved?.[0]?.id ?? ''),
     })),
     venue: [comp.venue?.fullName, comp.venue?.address?.city].filter(Boolean).join(', '),
     broadcast: [...new Set((comp.broadcasts || []).flatMap((b) => b.names || []))].join(', '),
@@ -327,7 +328,7 @@ function detailsHtml(m) {
     html += '<ul class="timeline">' + evs.map((e) => {
       const tags = [e.pen && !e.shootout ? tr('ev.pen') : '', e.og ? tr('ev.og') : '', e.shootout ? tr('ev.shootout') : '']
         .filter(Boolean).map((tag) => ` <span class="note">(${esc(tag)})</span>`).join('');
-      const body = `${eventIcon(e)} ${esc(e.player || e.text)}${tags}`;
+      const body = `${eventIcon(e)} ${e.player ? playerLinkHtml(e.playerId, e.player) : esc(e.text)}${tags}`;
       const isHome = e.teamId === m.home.id;
       return `<li><span class="ev-home">${isHome ? body : ''}</span><span class="min">${esc(e.minute)}</span><span>${isHome ? '' : body}</span></li>`;
     }).join('') + '</ul>';

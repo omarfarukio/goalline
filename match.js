@@ -161,7 +161,7 @@ function mcStatusHtml(t) {
 
 function headerHtml(s, t, events) {
   const scorers = (teamId) => events.filter((e) => e.goal && e.teamId === teamId)
-    .map((e) => `<li>${esc(e.players[0]?.name || '')} ${esc(e.minute)}${e.pen ? ` (${esc(tr('ev.pen'))})` : ''}${e.own ? ` (${esc(tr('ev.og'))})` : ''}</li>`).join('');
+    .map((e) => `<li>${playerLinkHtml(e.players[0]?.id, e.players[0]?.name || '')} ${esc(e.minute)}${e.pen ? ` (${esc(tr('ev.pen'))})` : ''}${e.own ? ` (${esc(tr('ev.og'))})` : ''}</li>`).join('');
   const showScore = t.state !== 'pre' && t.home.score !== '';
   const pens = t.home.shootout != null && t.away.shootout != null
     ? `<div class="mc-pens">${esc(tr('pens', { h: t.home.shootout, a: t.away.shootout }))}</div>` : '';
@@ -316,11 +316,11 @@ function timelineHtml(events, t) {
   const rows = events.map((e) => {
     let body;
     if (e.sub) {
-      body = `<span class="sub-in">↑ ${esc(e.players[0]?.name || '')}</span> <span class="sub-out">↓ ${esc(e.players[1]?.name || '')}</span>`;
+      body = `<span class="sub-in">↑ ${playerLinkHtml(e.players[0]?.id, e.players[0]?.name || '')}</span> <span class="sub-out">↓ ${playerLinkHtml(e.players[1]?.id, e.players[1]?.name || '')}</span>`;
     } else {
       const tags = [e.pen ? tr('ev.pen') : '', e.own ? tr('ev.og') : ''].filter(Boolean).map((x) => ` <span class="note">(${esc(x)})</span>`).join('');
       const assist = e.goal && e.players[1]?.name ? ` <span class="note">${esc(e.players[1].name)}</span>` : '';
-      body = `${esc(e.players[0]?.name || '')}${tags}${assist}`;
+      body = `${playerLinkHtml(e.players[0]?.id, e.players[0]?.name || '')}${tags}${assist}`;
     }
     const cell = `<span class="ico">${evIcon(e)}</span> ${body}`;
     const isHome = e.teamId === t.home.id;
@@ -378,11 +378,11 @@ function pitchHtml(home, away, events) {
       return row.map((p, ci) => {
         let x = ((ci + 1) / (row.length + 1)) * 100;
         if (!isHome) x = 100 - x; // the away team faces the other way
-        return `<div class="pp" style="left:${x}%;top:${y}%">
+        return `<a class="pp" href="${playerHref(p.id)}" style="left:${x}%;top:${y}%">
           <span class="pp-dot" style="background:${bg};color:${fg}">${esc(p.jersey)}</span>
           <span class="pp-marks">${markHtml(p.id)}</span>
           <span class="pp-name">${esc(p.short)}</span>
-        </div>`;
+        </a>`;
       }).join('');
     }).join('');
   };
@@ -401,7 +401,7 @@ function benchHtml(team, lineup, events) {
     <div class="bench-head">${crestHtml(team)}<b>${esc(team.name)}</b>${lineup.formation ? `<span class="formation">${esc(lineup.formation)}</span>` : ''}</div>
     <ul>${bench.map((p) => `<li class="${p.subIn ? 'came-on' : ''}">
         <span class="jersey">${esc(p.jersey)}</span>
-        <span class="b-name">${esc(p.name)}</span>
+        <span class="b-name">${playerLinkHtml(p.id, p.name)}</span>
         ${p.subIn ? `<span class="b-sub">↑ ${esc(subMinute.get(p.id) || '')} ${esc(tr('mc.subFor', { player: p.subFor }))}</span>` : `<span class="b-pos">${esc(p.pos === 'SUB' ? '' : p.pos)}</span>`}
       </li>`).join('')}</ul>
   </div>`;

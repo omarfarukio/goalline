@@ -236,14 +236,9 @@ function groupTableHtml(entries, zones, compact) {
 function athleteStat(a, name) {
   return Number((a.statistics || []).find((s) => s.name === name)?.value || 0);
 }
-function playerLink(a) {
-  return (a.links || []).find((l) => [].concat(l.rel).join(' ').includes('playercard'))?.href || '';
-}
 function playerCell(a) {
-  const link = playerLink(a);
-  const name = link
-    ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(a.displayName)}</a>`
-    : esc(a.displayName);
+  // Opens GoalLine's own player profile (career, stats) instead of ESPN.
+  const name = playerLinkHtml(a.id, a.displayName, '');
   return `<div class="player"><span class="player-name">${name}</span>
     <span class="player-team">${teamLogo(a.team)}${esc(a.team?.displayName || '')}</span></div>`;
 }
@@ -381,7 +376,11 @@ async function showNews(mode, league, force = false) {
 
 function parseHash() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  let view = ['scores', 'leagues', 'transfers', 'match'].includes(parts[0]) ? parts[0] : 'scores';
+  let view = ['scores', 'leagues', 'transfers', 'match', 'player'].includes(parts[0]) ? parts[0] : 'scores';
+  if (view === 'player') {
+    if (!/^\d+$/.test(parts[1] || '')) view = 'scores';
+    else return { view, id: parts[1] };
+  }
   if (view === 'match') {
     if (!/^\d+$/.test(parts[1] || '')) view = 'scores';
     else return { view, id: parts[1], tab: parts[2] || 'overview' };
@@ -405,13 +404,14 @@ function route(force = false) {
   const prevMatch = views.matchId;
   if (prev) views.navigated = true; // the Match centre "Back" button can use history
   views.current = r.view;
-  views.matchId = r.view === 'match' ? r.id : null;
+  views.matchId = (r.view === 'match' || r.view === 'player') ? r.id : null;
 
   ui.viewScores.hidden = r.view !== 'scores';
   ui.viewLeagues.hidden = r.view !== 'leagues';
   ui.viewTransfers.hidden = r.view !== 'transfers';
   document.getElementById('view-match').hidden = r.view !== 'match';
-  const navView = r.view === 'match' ? 'scores' : r.view;
+  document.getElementById('view-player').hidden = r.view !== 'player';
+  const navView = r.view === 'match' ? 'scores' : r.view === 'player' ? '' : r.view;
   document.querySelectorAll('.mainnav a, .bottomnav a').forEach((a) => a.classList.toggle('active', a.dataset.view === navView));
   if (prev === 'match' && r.view !== 'match') window.GoalLineMatch.hide();
   // Keep the Leagues nav link pointing at the league the user last looked at.
@@ -423,9 +423,10 @@ function route(force = false) {
     window.GoalLineScores.hide();
     if (r.view === 'leagues') showLeague(r.slug, r.tab, force);
     else if (r.view === 'match') window.GoalLineMatch.show(r.id, r.tab, force);
+    else if (r.view === 'player') window.GoalLinePlayer.show(r.id, force);
     else showNews(r.mode, r.league, force);
   }
-  if ((prev && prev !== r.view) || (r.view === 'match' && prevMatch !== r.id)) window.scrollTo({ top: 0 });
+  if ((prev && prev !== r.view) || ((r.view === 'match' || r.view === 'player') && prevMatch !== r.id)) window.scrollTo({ top: 0 });
 }
 
 document.addEventListener('click', (e) => {

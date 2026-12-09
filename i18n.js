@@ -635,6 +635,83 @@ const WATCH_STRINGS = {
 };
 for (const [code, s] of Object.entries(WATCH_STRINGS)) Object.assign(STRINGS[code], s);
 
+// Player profile.
+const PLAYER_STRINGS = {
+  en: {
+    'p.position': 'Position', 'p.age': 'Age', 'p.nationality': 'Nationality', 'p.height': 'Height', 'p.weight': 'Weight', 'p.shirt': 'Shirt',
+    'p.thisSeason': 'This season', 'p.startsSubs': 'Starts (sub)', 'p.career': 'Career totals', 'p.path': 'Career path',
+    'p.clubs': 'Clubs', 'p.national': 'National team', 'p.bySeason': 'Season by season', 'p.season': 'Season', 'p.comp': 'Competition',
+    'p.starts': 'Starts', 'p.startsShort': 'St', 'p.present': 'now', 'p.loading': 'Loading the full career…',
+    'p.noCareer': 'No career stats are available for this player.',
+    'p.note': 'Career stats from ESPN. “Starts” counts matches started (substitute appearances aren’t included), and older seasons or smaller competitions may be missing.',
+    'pos.Goalkeeper': 'Goalkeeper', 'pos.Defender': 'Defender', 'pos.Midfielder': 'Midfielder', 'pos.Forward': 'Forward',
+  },
+  es: {
+    'p.position': 'Posición', 'p.age': 'Edad', 'p.nationality': 'Nacionalidad', 'p.height': 'Altura', 'p.weight': 'Peso', 'p.shirt': 'Dorsal',
+    'p.thisSeason': 'Esta temporada', 'p.startsSubs': 'Titular (suplente)', 'p.career': 'Totales de carrera', 'p.path': 'Trayectoria',
+    'p.clubs': 'Clubes', 'p.national': 'Selección', 'p.bySeason': 'Temporada a temporada', 'p.season': 'Temporada', 'p.comp': 'Competición',
+    'p.starts': 'Titularidades', 'p.startsShort': 'Tit', 'p.present': 'hoy', 'p.loading': 'Cargando toda la carrera…',
+    'p.noCareer': 'No hay estadísticas de carrera para este jugador.',
+    'p.note': 'Estadísticas de ESPN. “Titularidades” cuenta los partidos como titular (no incluye entradas desde el banquillo) y pueden faltar temporadas antiguas o competiciones menores.',
+    'pos.Goalkeeper': 'Portero', 'pos.Defender': 'Defensa', 'pos.Midfielder': 'Centrocampista', 'pos.Forward': 'Delantero',
+  },
+  pt: {
+    'p.position': 'Posição', 'p.age': 'Idade', 'p.nationality': 'Nacionalidade', 'p.height': 'Altura', 'p.weight': 'Peso', 'p.shirt': 'Camisa',
+    'p.thisSeason': 'Nesta temporada', 'p.startsSubs': 'Titular (reserva)', 'p.career': 'Números da carreira', 'p.path': 'Trajetória',
+    'p.clubs': 'Clubes', 'p.national': 'Seleção', 'p.bySeason': 'Temporada a temporada', 'p.season': 'Temporada', 'p.comp': 'Competição',
+    'p.starts': 'Jogos como titular', 'p.startsShort': 'Tit', 'p.present': 'hoje', 'p.loading': 'Carregando a carreira completa…',
+    'p.noCareer': 'Não há estatísticas de carreira para este jogador.',
+    'p.note': 'Estatísticas da ESPN. “Titular” conta só jogos iniciados (entradas no decorrer do jogo não entram) e podem faltar temporadas antigas ou competições menores.',
+    'pos.Goalkeeper': 'Goleiro', 'pos.Defender': 'Defensor', 'pos.Midfielder': 'Meio-campista', 'pos.Forward': 'Atacante',
+  },
+  fr: {
+    'p.position': 'Poste', 'p.age': 'Âge', 'p.nationality': 'Nationalité', 'p.height': 'Taille', 'p.weight': 'Poids', 'p.shirt': 'Numéro',
+    'p.thisSeason': 'Cette saison', 'p.startsSubs': 'Titulaire (remplaçant)', 'p.career': 'Bilan en carrière', 'p.path': 'Parcours',
+    'p.clubs': 'Clubs', 'p.national': 'Sélection', 'p.bySeason': 'Saison par saison', 'p.season': 'Saison', 'p.comp': 'Compétition',
+    'p.starts': 'Titularisations', 'p.startsShort': 'Tit', 'p.present': 'auj.', 'p.loading': 'Chargement de toute la carrière…',
+    'p.noCareer': 'Aucune statistique de carrière pour ce joueur.',
+    'p.note': 'Statistiques ESPN. « Titularisations » compte les matchs commencés (pas les entrées en jeu) ; des saisons anciennes ou petites compétitions peuvent manquer.',
+    'pos.Goalkeeper': 'Gardien', 'pos.Defender': 'Défenseur', 'pos.Midfielder': 'Milieu', 'pos.Forward': 'Attaquant',
+  },
+  de: {
+    'p.position': 'Position', 'p.age': 'Alter', 'p.nationality': 'Nationalität', 'p.height': 'Größe', 'p.weight': 'Gewicht', 'p.shirt': 'Rückennummer',
+    'p.thisSeason': 'Diese Saison', 'p.startsSubs': 'Startelf (Einwechslung)', 'p.career': 'Karrierebilanz', 'p.path': 'Karriereweg',
+    'p.clubs': 'Vereine', 'p.national': 'Nationalmannschaft', 'p.bySeason': 'Saison für Saison', 'p.season': 'Saison', 'p.comp': 'Wettbewerb',
+    'p.starts': 'Startelfeinsätze', 'p.startsShort': 'Start', 'p.present': 'heute', 'p.loading': 'Komplette Karriere wird geladen…',
+    'p.noCareer': 'Für diesen Spieler gibt es keine Karrierestatistik.',
+    'p.note': 'Statistik von ESPN. „Startelfeinsätze“ zählt nur Spiele von Beginn an (keine Einwechslungen); ältere Saisons oder kleinere Wettbewerbe können fehlen.',
+    'pos.Goalkeeper': 'Torwart', 'pos.Defender': 'Abwehr', 'pos.Midfielder': 'Mittelfeld', 'pos.Forward': 'Sturm',
+  },
+  ar: {
+    'p.position': 'المركز', 'p.age': 'العمر', 'p.nationality': 'الجنسية', 'p.height': 'الطول', 'p.weight': 'الوزن', 'p.shirt': 'رقم القميص',
+    'p.thisSeason': 'هذا الموسم', 'p.startsSubs': 'أساسي (بديل)', 'p.career': 'حصيلة المسيرة', 'p.path': 'المسيرة',
+    'p.clubs': 'الأندية', 'p.national': 'المنتخب', 'p.bySeason': 'موسمًا بموسم', 'p.season': 'الموسم', 'p.comp': 'البطولة',
+    'p.starts': 'مباريات أساسيًا', 'p.startsShort': 'أساسي', 'p.present': 'الآن', 'p.loading': 'جارٍ تحميل المسيرة كاملة…',
+    'p.noCareer': 'لا توجد إحصاءات مسيرة لهذا اللاعب.',
+    'p.note': 'إحصاءات من ESPN. «مباريات أساسيًا» تحسب المباريات التي بدأها اللاعب فقط (دون المشاركة كبديل)، وقد تنقص مواسم قديمة أو بطولات أصغر.',
+    'pos.Goalkeeper': 'حارس مرمى', 'pos.Defender': 'مدافع', 'pos.Midfielder': 'لاعب وسط', 'pos.Forward': 'مهاجم',
+  },
+  hi: {
+    'p.position': 'पोज़ीशन', 'p.age': 'उम्र', 'p.nationality': 'राष्ट्रीयता', 'p.height': 'लंबाई', 'p.weight': 'वज़न', 'p.shirt': 'जर्सी',
+    'p.thisSeason': 'इस सीज़न', 'p.startsSubs': 'शुरुआत (सब)', 'p.career': 'करियर आँकड़े', 'p.path': 'करियर सफ़र',
+    'p.clubs': 'क्लब', 'p.national': 'राष्ट्रीय टीम', 'p.bySeason': 'सीज़न दर सीज़न', 'p.season': 'सीज़न', 'p.comp': 'प्रतियोगिता',
+    'p.starts': 'शुरुआती मैच', 'p.startsShort': 'शुरू', 'p.present': 'अब तक', 'p.loading': 'पूरा करियर लोड हो रहा है…',
+    'p.noCareer': 'इस खिलाड़ी के करियर आँकड़े उपलब्ध नहीं हैं।',
+    'p.note': 'आँकड़े ESPN से। “शुरुआती मैच” में सिर्फ़ शुरू से खेले मैच गिने जाते हैं (सब्स्टीट्यूट नहीं), और पुराने सीज़न या छोटी प्रतियोगिताएँ छूट सकती हैं।',
+    'pos.Goalkeeper': 'गोलकीपर', 'pos.Defender': 'डिफ़ेंडर', 'pos.Midfielder': 'मिडफ़ील्डर', 'pos.Forward': 'फ़ॉरवर्ड',
+  },
+  bn: {
+    'p.position': 'পজিশন', 'p.age': 'বয়স', 'p.nationality': 'জাতীয়তা', 'p.height': 'উচ্চতা', 'p.weight': 'ওজন', 'p.shirt': 'জার্সি',
+    'p.thisSeason': 'এই মৌসুম', 'p.startsSubs': 'শুরু থেকে (বদলি)', 'p.career': 'ক্যারিয়ারের মোট', 'p.path': 'ক্যারিয়ারের পথচলা',
+    'p.clubs': 'ক্লাব', 'p.national': 'জাতীয় দল', 'p.bySeason': 'মৌসুম অনুযায়ী', 'p.season': 'মৌসুম', 'p.comp': 'প্রতিযোগিতা',
+    'p.starts': 'শুরু থেকে খেলা', 'p.startsShort': 'শুরু', 'p.present': 'এখন', 'p.loading': 'পুরো ক্যারিয়ার লোড হচ্ছে…',
+    'p.noCareer': 'এই খেলোয়াড়ের ক্যারিয়ারের পরিসংখ্যান পাওয়া যায়নি।',
+    'p.note': 'পরিসংখ্যান ESPN থেকে। “শুরু থেকে খেলা” শুধু শুরু থেকে খেলা ম্যাচ গোনে (বদলি হিসেবে নামা নয়), এবং পুরনো মৌসুম বা ছোট প্রতিযোগিতা বাদ পড়তে পারে।',
+    'pos.Goalkeeper': 'গোলরক্ষক', 'pos.Defender': 'ডিফেন্ডার', 'pos.Midfielder': 'মিডফিল্ডার', 'pos.Forward': 'ফরোয়ার্ড',
+  },
+};
+for (const [code, s] of Object.entries(PLAYER_STRINGS)) Object.assign(STRINGS[code], s);
+
 const I18N = (() => {
   const saved = localStorage.getItem('goalline.lang');
   const browser = (navigator.language || 'en').slice(0, 2).toLowerCase();
@@ -679,6 +756,8 @@ function setLanguage(code) {
   I18N.lang = code;
   localStorage.setItem('goalline.lang', code);
   applyStaticText();
+  const sel = document.getElementById('langSelect');
+  if (sel) sel.value = code;
   window.dispatchEvent(new CustomEvent('langchange'));
 }
 
