@@ -1,0 +1,54 @@
+/* GoalLine service worker: lets the app install on phones/desktops and open offline.
+ * - App files and ESPN data: network first, fall back to the last saved copy when offline.
+ * - Team/league logos and photos: saved copy first (they rarely change). */
+
+const VERSION = 'goalline-v1';
+const SHELL = [
+  './', './index.html', './styles.css', './app.js', './leagues.js', './pwa.js',
+  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+async function networkFirst(request) {
+  const cache = await caches.open(VERSION);
+  try {
+    const res = await fetch(request);
+    if (res.ok) cache.put(request, res.clone());
+    return res;
+  } catch (err) {
+    const hit = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
+    if (hit) return hit;
+    throw err;
+  }
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(VERSION);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const res = await fetch(request);
+  if (res.ok || res.type === 'opaque') cache.put(request, res.clone());
+  return res;
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.hostname.endsWith('espncdn.com') || request.destination === 'image') {
+    event.respondWith(cacheFirst(request));
+  } else if (url.origin === self.location.origin || url.hostname.endsWith('api.espn.com')) {
+    event.respondWith(networkFirst(request));
+  }
+});
